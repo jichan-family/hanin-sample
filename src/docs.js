@@ -296,8 +296,13 @@ function msdsContent(inp, company) {
     t14.ems = 'F-E, S-E';
   } else if (single && single.un && single.un !== '해당없음') t14 = { un: single.un, name: single.unName, cls: single.unClass || '', pg: single.pg || '', ems: '확인 필요' };
   else if (corr) { const cont = withData.filter(c => c.s.cls && c.s.cls.skin === 1).map(c => c.s.name).join(', ');
-    t14 = liquid ? { un: '1760', name: `CORROSIVE LIQUID, N.O.S. (contains ${cont})`, cls: '8', pg: 'II', ems: 'F-A, S-B' } : { un: '1759', name: `CORROSIVE SOLID, N.O.S. (contains ${cont})`, cls: '8', pg: 'II', ems: 'F-A, S-B' };
-    C.flags.push('14번 부식성 운송: 용기등급(II/III)은 시험·공급사 자료로 확인'); }
+    // 용기등급: UN 권고(모델 규정) 2.8.4.3 계산법 — I는 1%, 나머지는 5% 일반 농도 한계. 부식성 성분의 운송 등급(8급 pg)을 모르면 II + 확인
+    const cc = withData.filter(c => c.s.cls && c.s.cls.skin === 1), pgOf = c => c.s.unClass === '8' && /^(I|II|III)$/.test(c.s.pg || '') ? c.s.pg : '';
+    let pg = 'II', calc = false;
+    if (cc.length && cc.every(pgOf)) { const sp = g => cc.filter(c => g.includes(pgOf(c))).reduce((a, c) => a + (+c.pct || 0), 0);
+      pg = sp(['I']) >= 1 ? 'I' : sp(['I', 'II']) >= 5 ? 'II' : 'III'; calc = true; }
+    t14 = liquid ? { un: '1760', name: `CORROSIVE LIQUID, N.O.S. (contains ${cont})`, cls: '8', pg, ems: 'F-A, S-B' } : { un: '1759', name: `CORROSIVE SOLID, N.O.S. (contains ${cont})`, cls: '8', pg, ems: 'F-A, S-B' };
+    C.flags.push(calc ? `14번 부식성 운송: 용기등급 ${pg}은 성분 등급(${cc.map(c => `${c.s.name} ${pgOf(c)}`).join(', ')})으로 계산 — 혼합물 시험 자료가 있으면 그에 따름` : '14번 부식성 운송: 성분의 운송 용기등급을 몰라 II로 둠 — 시험·공급사 자료로 확인(성분 사전에 8급 용기등급을 넣으면 자동 계산)'); }
   else if (envHaz) { const cont = withData.filter(c => c.s.cls && (c.s.cls.acute || c.s.cls.chronic)).map(c => c.s.name).join(', ');
     t14 = liquid ? { un: '3082', name: `ENVIRONMENTALLY HAZARDOUS SUBSTANCE, LIQUID, N.O.S. (contains ${cont})`, cls: '9', pg: 'III', ems: 'F-A, S-F' } : { un: '3077', name: `ENVIRONMENTALLY HAZARDOUS SUBSTANCE, SOLID, N.O.S. (contains ${cont})`, cls: '9', pg: 'III', ems: 'F-A, S-F' }; }
   else if (solv.some(c => c.key === 'MC')) t14 = { un: '1593', name: 'DICHLOROMETHANE', cls: '6.1', pg: 'III', ems: 'F-A, S-A' };
@@ -330,7 +335,7 @@ const dotYmd = d => String(d || '').replace(/-/g, '.');
 const vlen = t => [...String(t || '')].reduce((a, ch) => a + (/[ᄀ-ᇿ　-鿿가-힯＀-￯]/.test(ch) ? 1.75 : 1), 0);
 const nLines = (t, w) => String(t == null ? '' : t).split('\n').reduce((a, l) => a + Math.max(1, Math.ceil(vlen(l) / w)), 0);
 const cut = t => String(t || '').replace(/^- /gm, '').trim();
-const LBL_W = 26, VAL_W = 74; // 한인 MSDS: 항목 이름(C열)·값(E:G 병합) 한 줄에 들어가는 글자 폭(한글 1.75)
+const LBL_W = 22, VAL_W = 68; // 한인 MSDS: 항목 이름(C열)·값(E:G 병합) 한 줄에 들어가는 글자 폭(한글 1.75)
 // 단락별 값(여러 성분이면 "[이름] 값")
 function msdsBits(M) {
   const C = M.C, has = h => C.h.includes(h), comps = M.comps, nm = c => c.s ? c.s.name : (c.name || '(이름 없음)');
@@ -380,7 +385,7 @@ async function buildMsdsHanin(inp, company) {
     const ind = no == null ? '  ' : '', lab = val === undefined ? ind + label : wrapLabel(label, LBL_W, ind);
     put('C' + r, lab, val === undefined ? { align: { wrapText: false } } : {});
     if (val !== undefined) { put('D' + r, ':', { align: { horizontal: 'center' } }); ws.mergeCells(`E${r}:G${r}`); put('E' + r, val === '' || val == null ? '자료없음' : cut(val)); }
-    const h = Math.max(val !== undefined ? lab.split('\n').length : 1, val !== undefined ? nLines(cut(val), VAL_W) : 1); ws.getRow(r).height = Math.max(18, 14.5 * h + 3); r++;
+    const h = Math.max(val !== undefined ? lab.split('\n').length : 1, val !== undefined ? nLines(cut(val), VAL_W) : 1); ws.getRow(r).height = Math.max(18, 14.5 * h + 3 + (h > 1 ? 6 : 0)); r++;
   };
   sec('1. 화학제품과 회사에 관한 정보');
   item(0, '제품명', M.s1.제품명); item(1, '제품의 권고 용도와 사용상의 제한'); item(null, '권고용도', M.s1.권고용도); item(null, '사용상의 제한', M.s1.사용제한);
