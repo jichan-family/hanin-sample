@@ -285,13 +285,13 @@ window.exportList = () => busy(async () => {
   const L = S.list || [], withStr = $('xlStruct').checked; if (!L.length) { toast('받을 샘플이 없습니다.', false); return; }
   await Docs.loadScript('exceljs'); if (withStr) await loadOCL();
   const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('샘플 목록', { views: [{ state: 'frozen', ySplit: 1 }] });
-  const cols = [...(withStr ? [['구조', 26]] : []), ['관리번호', 14], ['제품명', 22], ['물질명', 40], ['CAS', 13], ['종류', 10], ['분자식', 16], ['분자량', 9], ['용도', 28], ['관리회사', 14], ['명의', 14], ['고객사', 16], ['신고면제', 30], ['출고 기록', 36], ['등록일', 11]];
+  const cols = [...(withStr ? [['구조', 26]] : []), ['관리번호', 14], ['제품명', 22], ['물질명', 40], ['CAS', 13], ['종류', 10], ['분자식', 16], ['분자량', 9], ['용도', 28], ['관리회사', 14], ['명의', 14], ['고객사', 16], ['MSDS 번호', 16], ['신고면제', 30], ['출고 기록', 36], ['등록일', 11]];
   ws.columns = cols.map(([h, w]) => ({ header: h, width: w }));
   const hr = ws.getRow(1); hr.font = { bold: true, color: { argb: 'FFFFFFFF' } }; hr.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F3B73' } }; hr.alignment = { vertical: 'middle', horizontal: 'center' }; hr.height = 22;
   for (let i = 0; i < L.length; i++) {
     const s = L[i], ex = exOf(s.id).map(e => { const st = exState(e); return `${e['기관'] || ''} ${st.txt}${e['면제번호'] ? ` (${e['면제번호']})` : ''}`.trim(); }).join('\n');
     const sh = shipsOf(s.id).map(x => [x['출고일'], x['고객사'], x['수량'], x['가격'] ? priceText(x['가격']) : ''].filter(Boolean).join(' ')).join('\n');
-    const v = [s['관리번호'], s['제품명'], s['물질명'], s['CAS'], kindsOf(s).join(', '), s['분자식'], s['분자량'] ? +s['분자량'] || s['분자량'] : '', s['용도'], coFull(s['관리회사'] || ''), namesOf(s).map(coFull).join(', '), s['고객사'], ex, sh, String(s['등록일'] || '').slice(0, 10)].map(x => x == null ? '' : x);
+    const v = [s['관리번호'], s['제품명'], s['물질명'], s['CAS'], kindsOf(s).join(', '), s['분자식'], s['분자량'] ? +s['분자량'] || s['분자량'] : '', s['용도'], coFull(s['관리회사'] || ''), namesOf(s).map(coFull).join(', '), s['고객사'], s['MSDS번호'], ex, sh, String(s['등록일'] || '').slice(0, 10)].map(x => x == null ? '' : x);
     const row = ws.addRow(withStr ? ['', ...v] : v); row.alignment = { vertical: 'middle', wrapText: true };
     const lines = Math.max(1, ex.split('\n').length, sh.split('\n').length, Math.ceil(String(s['물질명'] || '').length / 45));
     row.height = withStr ? 90 : Math.max(18, 15 * lines + 4);
@@ -392,6 +392,7 @@ function renderDetail() {
   if (poly) items.push(['단량체', parseMono(s['단량체']).map(x => `${x.abbr}${x.name !== x.abbr ? ' (' + x.name + ')' : ''}${x.cas ? ' ' + x.cas : ''}`).join(' · ')]);
   else items.push(['분자식', s['분자식']], ['분자량', s['분자량']]);
   items.push(['성상', s['성상']], ['용도', s['용도']], ['고객사', s['고객사']], ['관리회사', companyOf(s)]);
+  if (s['MSDS번호']) items.push(['MSDS 번호', s['MSDS번호']]);
   if (md.방식 && md.방식 !== '없음') items.push(['개질', `${md.방식}${md.기반 ? ' · 기반: ' + ((S.samples.find(x => x.id === md.기반) || {})['제품명'] || '') : ''} · ${md.물질.map(x => x.name || x.abbr).join(', ')}`]);
   if (s['비고']) items.push(['비고', s['비고']]);
   if (s['용매농도']) items.push(['이전 형태', s['용매농도']]);
@@ -624,7 +625,7 @@ window.openForm = async id => {
   S.editing = id ? S.samples.find(x => x.id === id) : null;
   const s = S.editing || {};
   $('fTitle').textContent = S.editing ? `샘플 수정 — ${s['제품명']}` : '샘플 등록';
-  ['제품명', '물질명', 'CAS', '고객사', '성상', '용도', '비고'].forEach(k => $('f_' + k).value = s[k] || '');
+  ['제품명', '물질명', 'CAS', '고객사', '성상', '용도', '비고', 'MSDS번호'].forEach(k => $('f_' + k).value = s[k] || '');
   const N = coNames();
   seg('f_관리회사', [...N, '기타'], [s['관리회사'] || (N.includes(S.tab) ? S.tab : '한인')], 'radio', true);
   $('etcDl').innerHTML = etcNames().map(n => `<option value="${esc(n)}">`).join('');
@@ -795,7 +796,7 @@ function duplicates(obj, info) {
 }
 window.saveForm = () => busy(async () => {
   const obj = Object.assign({}, S.editing || {});
-  ['제품명', '물질명', 'CAS', '고객사', '성상', '용도', '비고'].forEach(k => obj[k] = $('f_' + k).value.trim());
+  ['제품명', '물질명', 'CAS', '고객사', '성상', '용도', '비고', 'MSDS번호'].forEach(k => obj[k] = $('f_' + k).value.trim());
   obj['용도'] = useText(obj['용도']);
   obj['명의'] = segVals('f_명의').join(','); obj['종류'] = segVals('f_종류').join(',');
   obj['관리회사'] = segVal('f_관리회사'); obj['기타회사'] = obj['관리회사'] === '기타' ? $('f_기타회사').value.trim() : '';
@@ -953,8 +954,35 @@ function ctResolved(id) {
   return L.filter(c => (c.name || '').trim() || (c.cas || '').trim()).map(c => { const o = { name: (c.name || '').trim(), cas: (c.cas || '').trim(), pct: c.rest ? r : (c.pct === '' || c.pct == null ? null : +c.pct), 면제번호: (c.면제번호 || '').trim() }; if (c.key) o.key = c.key; if (c.종류) o.종류 = c.종류; return o; });
 }
 const ctRaw = id => (CT[id] ? CT[id].list : []).filter(c => (c.name || '').trim() || (c.cas || '').trim()).map(c => { const o = { name: c.name || '', cas: c.cas || '', pct: c.rest ? '' : c.pct }; if (c.rest) o.rest = true; if (c.key) o.key = c.key; if (c.면제번호) o.면제번호 = c.면제번호; return o; });
+const CT_COLS = ['#14304d', '#2f80d8', '#1a7f37', '#c4520a', '#8250df', '#bf8700', '#d61f69', '#0aa3a3'];
+const ctCol = i => CT_COLS[i % CT_COLS.length];
+const CAS_RE = /^\d{2,7}-\d{2}-\d$/;
+// 기존화학물질 조회(한국환경공단 API, 서버 keLookup) — 참고 표시
+function keBadge(cas) {
+  cas = (cas || '').trim(); if (!CAS_RE.test(cas) || !S.keCache) return '';
+  const r = S.keCache[cas]; if (!r) return '';
+  if (r === 'wait') return '<span class="b etc" title="기존화학물질 목록 조회 중">조회 중…</span>';
+  if (r.err) return '';
+  if (r.ke || (r.types || []).some(t => /기존화학물질/.test(t))) return `<span class="b ok" title="${esc(['기존화학물질 목록에 있음(참고)', r.ke, ...(r.types || [])].filter(Boolean).join('\n'))}">기존${r.ke ? ' ' + esc(r.ke) : ''}</span>`;
+  if ((r.types || []).length) return `<span class="b wait" title="${esc(['KE번호 없음 · 아래 분류로 등재(참고, NCIS에서 확인)', ...r.types].join('\n'))}">KE 없음·분류 있음</span>`;
+  return '<span class="b wait" title="한국환경공단 화학물질 정보에서 KE번호를 찾지 못했습니다. 신규화학물질일 수 있어 면제번호가 필요할 수 있습니다(참고용, NCIS에서 확인).">목록에 없음</span>';
+}
+function ctKeAll(id) {
+  if (S.noDataKey || !CT[id]) return; S.keCache = S.keCache || {};
+  const need = [...new Set(CT[id].list.map(c => (c.cas || '').trim()).filter(c => CAS_RE.test(c) && !S.keCache[c]))]; if (!need.length) return;
+  need.forEach(c => { S.keCache[c] = 'wait'; });
+  call('keLookup', need).then(res => {
+    if (res && res.noKey) { S.noDataKey = true; need.forEach(c => { delete S.keCache[c]; }); }
+    else need.forEach(c => { S.keCache[c] = (res && res[c]) || { err: true }; });
+    Object.keys(CT).forEach(t => CT[t].list.forEach((x, i) => { const st = $(`${t}_st${i}`); if (st) st.innerHTML = ctStatus(t, i); }));
+  }).catch(() => { need.forEach(c => { S.keCache[c] = { err: true }; }); });
+}
 function ctStatus(id, i) {
   const c = CT[id].list[i]; if (!c.name && !c.cas) return '';
+  const warn = c.warn ? `<span class="b bad" title="${esc(c.warn)}">CAS 확인</span>` : '', ke = keBadge(c.cas);
+  return warn + ctStatus0(c, id, i) + ke;
+}
+function ctStatus0(c, id, i) {
   if (c.unknown) return `<span class="b bad" title="사전에 없는 이름입니다. CAS를 넣거나 [사전에 추가]하세요.">못 읽음</span>`;
   const s = Docs.compData(c); if (s) return `<span class="b ok" title="${esc(s.name + (s.src ? ' · ' + s.src : ''))}">자료 있음</span>`;
   if (c.cas) return `<span class="b wait">자료 없음</span><button class="sm" onclick="dictOpen(null,'${id}',${i})">사전에 추가</button>`;
@@ -963,10 +991,10 @@ function ctStatus(id, i) {
 function ctDraw(id) {
   const T = CT[id], el = $(id); if (!el) return;
   const used = new Set(T.list.map(c => c.key).filter(Boolean));
-  el.innerHTML = `<table class="ctbl"><thead><tr><th>물질명</th><th style="width:112px">CAS</th><th style="width:78px">함량(%)</th><th style="width:132px">면제번호</th><th style="width:150px">자료</th><th style="width:34px"></th></tr></thead><tbody>` +
+  el.innerHTML = `<table class="ctbl"><thead><tr><th>물질명</th><th style="width:112px">CAS</th><th style="width:78px">함량(%)</th><th style="width:132px">면제번호</th><th style="width:180px">자료</th><th style="width:34px"></th></tr></thead><tbody>` +
     T.list.map((c, i) => `<tr class="${c.unknown ? 'bad' : ''}">
-      <td><input value="${esc(c.name)}" placeholder="이름 또는 약어 (예: DMSO)" oninput="ctSet('${id}',${i},'name',this.value)" onchange="ctMatch('${id}',${i})"></td>
-      <td><input value="${esc(c.cas)}" placeholder="없으면 비움" oninput="ctSet('${id}',${i},'cas',this.value)"></td>
+      <td><div class="ctname"><span class="ctno" style="background:${ctCol(i)}" title="아래 비율 막대의 같은 색">${i + 1}</span><input value="${esc(c.name)}" placeholder="이름 또는 약어 (예: DMSO)" oninput="ctSet('${id}',${i},'name',this.value)" onchange="ctMatch('${id}',${i},'name')"></div></td>
+      <td><input value="${esc(c.cas)}" placeholder="없으면 비움" oninput="ctSet('${id}',${i},'cas',this.value)" onchange="ctMatch('${id}',${i},'cas')"></td>
       <td><input value="${c.rest ? '나머지' : esc(c.pct)}" placeholder="% 또는 나머지" oninput="ctSet('${id}',${i},'pct',this.value)" style="text-align:right"></td>
       <td><input value="${esc(c.면제번호 || '')}" placeholder="있으면" oninput="ctSet('${id}',${i},'면제번호',this.value)"></td>
       <td id="${id}_st${i}" class="ctst">${ctStatus(id, i)}</td>
@@ -974,36 +1002,61 @@ function ctDraw(id) {
     <div class="row" style="margin-top:8px"><button class="sm" onclick="ctAdd('${id}')">+ 행 추가</button><button class="sm" onclick="pasteOpen('${id}')">붙여넣기</button>
       <span class="hint" style="margin-left:8px">용매</span>${Docs.SOLV_ORDER.map(k => `<button class="sm" ${used.has(k) ? 'disabled' : ''} onclick="ctAddSolv('${id}','${k}')" title="${esc(Docs.SOLV[k].ko)}">+ ${SOLV_SHORT[k] || k}</button>`).join('')}</div>
     <div class="sumbar" id="${id}_bar"></div><div class="sumtxt" id="${id}_sum"></div>`;
-  ctSum(id);
+  ctSum(id); ctKeAll(id);
 }
 function ctSum(id) {
-  const L = CT[id].list, r = ctRestVal(L), cols = ['#14304d', '#2f80d8', '#1a7f37', '#c4520a', '#8250df', '#bf8700', '#d61f69', '#0aa3a3'];
-  const parts = L.filter(c => c.name || c.cas).map((c, i) => ({ n: c.name || c.cas, p: c.rest ? r : (+c.pct || 0), c: cols[i % cols.length] }));
-  const tot = +parts.reduce((a, x) => a + (+x.p || 0), 0).toFixed(4);
-  if ($(id + '_bar')) $(id + '_bar').innerHTML = parts.map(x => `<i style="width:${Math.max(0, Math.min(100, x.p))}%;background:${x.c}" title="${esc(x.n)} ${x.p}%"></i>`).join('');
+  const L = CT[id].list, r = ctRestVal(L);
+  const parts = L.map((c, i) => ({ c, i })).filter(x => x.c.name || x.c.cas).map(({ c, i }) => ({ i, n: c.name || c.cas, p: c.rest ? r : (+c.pct || 0), col: ctCol(i) }));
+  const tot = +parts.reduce((a, x) => a + (+x.p || 0), 0).toFixed(4), lack = +(100 - tot).toFixed(4);
   const ok = r != null ? r >= 0 : Math.abs(tot - 100) < 0.01, el = $(id + '_sum');
+  if ($(id + '_bar')) $(id + '_bar').innerHTML = parts.map(x => { const w = Math.max(0, Math.min(100, x.p)); return `<i style="width:${w}%;background:${x.col}" title="${x.i + 1}. ${esc(x.n)} ${x.p}%">${w >= 4 ? x.i + 1 : ''}</i>`; }).join('')
+    + (!ok && r == null && lack > 0 ? `<i class="gap" style="width:${Math.min(100, lack)}%" title="부족 ${lack}%"></i>` : '');
+  const empty = L.findIndex(c => (c.name || c.cas) && !c.rest && (c.pct === '' || c.pct == null));
+  const fill = empty >= 0 && lack > 0 ? ` <button class="sm" onclick="ctFillRest('${id}',${empty})">${empty + 1}번(${esc(L[empty].name || L[empty].cas)})을 나머지 ${lack}%로 채우기</button>` : '';
   if (el) el.innerHTML = !parts.length ? '' : r != null ? (r >= 0 ? `<span class="msg ok">나머지 = ${r}% · 합계 100% ✓</span>` : `<span class="msg bad">다른 성분 합이 100%를 넘습니다 (나머지 ${r}%)</span>`)
-    : ok ? '<span class="msg ok">합계 100% ✓</span>' : `<span class="msg bad">합계 ${tot}% — 100%가 되어야 합니다</span>`;
+    : ok ? '<span class="msg ok">합계 100% ✓</span>'
+    : lack > 0 ? `<span class="msg bad">합계 ${tot}% — ${lack}% 부족</span>${fill}<span class="hint" style="margin-left:8px">함량 칸에 '나머지'라고 쓰면 자동으로 계산됩니다</span>`
+    : `<span class="msg bad">합계 ${tot}% — ${-lack}% 초과</span>`;
   return ok;
 }
+window.ctFillRest = (id, i) => { ctSet(id, i, 'pct', '나머지'); ctDraw(id); };
 window.ctSet = (id, i, k, v) => {
   const c = CT[id].list[i];
   if (k === 'pct') { const t = v.trim(); if (t === '나머지' || t === '나') { CT[id].list.forEach(x => { x.rest = false; }); c.rest = true; c.pct = ''; } else { c.rest = false; c.pct = t.replace('%', ''); } }
-  else { c[k] = v; if (k === 'name' || k === 'cas') { c.unknown = false; if (k === 'cas' || !Docs.SOLV[c.key] || Docs.SOLV[c.key].name !== v) { if (k === 'cas' && c.key && Docs.SOLV[c.key] && Docs.SOLV[c.key].cas !== v.trim()) delete c.key; } } }
+  else { c[k] = v; if (k === 'cas') { c.autoCas = ''; c.warn = ''; } if (k === '면제번호') c.autoEx = ''; if (k === 'name' || k === 'cas') { c.unknown = false; if (k === 'cas' || !Docs.SOLV[c.key] || Docs.SOLV[c.key].name !== v) { if (k === 'cas' && c.key && Docs.SOLV[c.key] && Docs.SOLV[c.key].cas !== v.trim()) delete c.key; } } }
   const st = $(`${id}_st${i}`); if (st) st.innerHTML = ctStatus(id, i);
   const tr = st && st.closest('tr'); if (tr) tr.classList.toggle('bad', !!c.unknown);
   ctSum(id); if (CT[id].onChange) CT[id].onChange();
 };
-window.ctMatch = (id, i) => { // 이름으로 사전·용매 찾아 CAS 채우기(정확히 같은 이름만)
-  const c = CT[id].list[i]; if (!c.name || c.cas) return;
-  const s = Docs.findComp(c.name); if (!s) return;
-  c.cas = s.cas || ''; if (s.key) c.key = s.key; ctDraw(id); if (CT[id].onChange) CT[id].onChange();
+// 이름·CAS로 샘플 목록에서 유효한 면제번호 찾기
+function sampleExFor(name, cas) {
+  const n = (name || '').trim().toLowerCase(), k = (cas || '').trim(); if (!n && !k) return null;
+  const hit = S.samples.filter(s => (n && [s['제품명'], s['물질명']].some(v => (v || '').trim().toLowerCase() === n)) || (k && (s['CAS'] || '').split(/[,\s]+/).includes(k)));
+  for (const s of hit) { const ex = sampleEx(s.id); if (ex && ex.st.k === '유효') return { no: ex.e['면제번호'], s }; }
+  return hit[0] ? { no: '', s: hit[0] } : null;
+}
+// 물질명·CAS를 바꿨을 때: 사전·용매·샘플에서 CAS·면제번호를 다시 찾음(자동으로 채운 값만 바꾸고, 직접 넣은 CAS는 경고만)
+window.ctMatch = (id, i, from) => {
+  const c = CT[id].list[i]; if (!c.name && !c.cas) return;
+  const was = { cas: c.cas, ex: c.면제번호, warn: c.warn };
+  if (from !== 'cas' && c.name) {
+    const d = Docs.findComp(c.name), sm = sampleExFor(c.name, ''), cas = (d && d.cas) || (sm && sm.s['CAS'] && CAS_RE.test(sm.s['CAS'].trim()) ? sm.s['CAS'].trim() : '');
+    if (!c.cas || c.autoCas) {
+      if (cas) { c.cas = cas; c.autoCas = cas; c.warn = ''; if (d && d.key) c.key = d.key; else delete c.key; }
+      else if (c.autoCas) { c.cas = ''; c.autoCas = ''; delete c.key; c.warn = '물질명이 바뀌었는데 이 이름의 CAS를 찾지 못했습니다. CAS를 확인해 넣으세요.'; }
+    } else if (cas && cas !== c.cas.trim()) c.warn = `사전에서 "${c.name}"의 CAS는 ${cas}입니다. 물질명과 CAS가 맞는지 확인하세요.`;
+    else c.warn = '';
+  }
+  const ex = sampleExFor(c.name, c.cas);
+  if (!c.면제번호 || c.autoEx) { const no = ex && ex.no ? ex.no : ''; c.면제번호 = no; c.autoEx = no; }
+  if (was.cas !== c.cas || was.ex !== c.면제번호 || was.warn !== c.warn) { ctDraw(id); if (CT[id].onChange) CT[id].onChange(); }
+  else { const st = $(`${id}_st${i}`); if (st) st.innerHTML = ctStatus(id, i); ctKeAll(id); }
 };
 window.ctAdd = id => { CT[id].list.push({ name: '', cas: '', pct: '' }); ctDraw(id); };
 window.ctDel = (id, i) => { CT[id].list.splice(i, 1); if (!CT[id].list.length) CT[id].list.push({ name: '', cas: '', pct: '' }); ctDraw(id); if (CT[id].onChange) CT[id].onChange(); };
 window.ctAddSolv = (id, k) => {
   const L = CT[id].list, s = Docs.SOLV[k]; if (L.some(c => c.key === k)) return;
-  const row = { name: s.name, cas: s.cas, key: k, pct: '' }; if (!L.some(c => c.rest)) row.rest = true;
+  const row = { name: s.name, cas: s.cas, autoCas: s.cas, key: k, pct: '' }; if (!L.some(c => c.rest)) row.rest = true;
   const empty = L.findIndex(c => !c.name && !c.cas); if (empty >= 0) L[empty] = row; else L.push(row);
   ctDraw(id); if (CT[id].onChange) CT[id].onChange();
 };
@@ -1095,7 +1148,7 @@ function msdsMeta(M) {
   M.형태 = formTag(M.성분 || []);
   const hist = rows('MSDS이력').filter(h => { let t = ''; try { t = JSON.parse(h['입력'] || '{}').형태 || ''; } catch (e) {} return h['제품명'] === M.제품명 && h['양식'] === M.양식 && t === M.형태; }).sort((a, b) => (a['작성일'] || '').localeCompare(b['작성일'] || ''));
   M.개정차수 = hist.length; M.최초작성일 = hist.length ? hist[0]['작성일'] : S.today; M.작성일 = S.today;
-  const sm = S.samples.find(x => x['제품명'] === M.제품명); M.관리번호 = sm ? sm['관리번호'] || '' : ''; return M;
+  const sm = S.samples.find(x => x['제품명'] === M.제품명); M.관리번호 = sm ? sm['MSDS번호'] || '' : ''; return M; // 머리말 '관리번호' = 공단 MSDS 번호(제출한 제품만)
 }
 function msdsRead() {
   const M = S.msds; M.제품명 = $('m_제품명').value.trim(); M.양식 = segVal('m_양식') || '한인';
@@ -1265,6 +1318,10 @@ function renderSettings() {
       <div class="f">${ETC_FIELDS.map(([id, lab, cl, area]) => `<div class="${cl}"><label>${lab}</label>${area ? `<textarea class="plain" id="set_${id}">${esc(setting(id, ''))}</textarea>` : `<input id="set_${id}" value="${esc(setting(id, ''))}">`}</div>`).join('')}</div></div>`;
     body.insertAdjacentHTML('beforeend', `<div class="box" style="max-width:900px"><h3>구조 배치 정리<span class="sp"></span><span class="msg" id="tidyMsg"></span><button onclick="tidyAll()">모든 구조 정리</button></h3>
       <p class="hint" style="margin:0">구조가 찌그러져 보이는 샘플·단량체의 원자 배치를 켐드로우처럼 다시 잡습니다. 구조(연결)는 바뀌지 않고 그림 배치만 바뀝니다.</p></div>`);
+    body.insertAdjacentHTML('beforeend', `<div class="box" style="max-width:900px"><h3>공공데이터 인증키 (기존화학물질 조회)<span class="sp"></span><span class="msg" id="dkMsg"></span></h3>
+      <div class="row" style="margin:0;gap:8px"><input id="dkIn" type="text" placeholder="공공데이터포털 일반 인증키(Decoding)" style="height:34px;border:1px solid #cfd6de;border-radius:8px;padding:0 10px;width:420px"><button onclick="saveDataKey()">저장</button><span class="muted" id="dkState"></span></div>
+      <p class="hint" style="margin:6px 0 0">성분 표에 CAS를 넣으면 한국환경공단 화학물질 정보에서 기존화학물질(KE번호) 여부를 찾아 참고로 보여 줍니다. 최종 판단은 NCIS에서 확인하세요.</p></div>`);
+    call('hasDataKey', S.pw).then(v => { const e = $('dkState'); if (e) e.textContent = v ? '저장되어 있음' : '아직 없음'; }).catch(() => {});
   } else {
     const cols = ['약어', '물질명', 'CAS'], L = [...rows('단량체')].sort((a, b) => String(a['약어'] || '').localeCompare(String(b['약어'] || '')));
     const noStr = L.filter(r => !r.idcode && r['CAS']).length;
@@ -1357,6 +1414,7 @@ function renderBulk() {
       <div class="row" style="margin:0;gap:8px"><input id="ccIn" type="text" placeholder="새 접속코드 (4자 이상)" style="height:34px;border:1px solid #cfd6de;border-radius:8px;padding:0 10px;width:240px"><button onclick="saveCC()">저장</button><span class="muted" id="ccState"></span></div></div>`;
   call('hasClaudeCode', S.pw).then(v => { const e = $('ccState'); if (e) e.textContent = v ? '정해져 있음' : '아직 없음'; }).catch(() => {});
 }
+window.saveDataKey = async () => { try { flash('dkMsg', await call('setDataKey', S.pw, $('dkIn').value)); $('dkIn').value = ''; S.keCache = {}; const e = $('dkState'); if (e) e.textContent = '저장되어 있음'; } catch (e) { flash('dkMsg', errMsg(e), false); } };
 window.saveCC = async () => { try { flash('ccMsg', await call('setClaudeCode', S.pw, $('ccIn').value)); $('ccIn').value = ''; renderBulk(); } catch (e) { flash('ccMsg', errMsg(e), false); } };
 function bulkOps(text) {
   const ops = [], bad = [];

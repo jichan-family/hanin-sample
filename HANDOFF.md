@@ -42,3 +42,11 @@
 - 신고면제: [+ 신청 기록]은 신청 칸만, 통지는 기록 줄의 [통지서 넣기](exNoticeFor) → 확인 후 저장하면 통지 완료. 줄마다 [삭제].
 - 단량체 사전 [CAS로 구조 채우기] = 서버 pubchemByCas(CAS → SMILES) → RDKit 정리 → 미리보기 후 저장.
 - 시험: /home/claude/t7.py(화면), nt/t.cjs(MSDS 엑셀을 node에서 만들어 LibreOffice로 PDF 확인).
+
+## v0.5.9 (2026-12-01)
+- 성분 표(app.js ct*): 행 번호·색 점(ctCol) = 비율 막대 색, 부족분 빗금 + [n번을 나머지로 채우기](ctFillRest). 자동으로 채운 CAS/면제번호는 c.autoCas/c.autoEx로 표시 → 물질명 바꾸면 ctMatch가 다시 찾음(못 찾으면 CAS 비우고 c.warn), 직접 넣은 CAS는 경고만. 면제번호는 sampleExFor(이름·제품명·CAS가 같은 샘플의 유효 면제번호).
+- 기존화학물질 조회: 서버 keLookup(CAS 목록) → 한국환경공단 API(apis.data.go.kr/B552584/kecoapi/ncissbstn/chemSbstnList, searchGubun=2), 6시간 캐시. 키는 스크립트 속성 DATA_GO_KR_KEY(설정 → 기타 → 공공데이터 인증키, 사용자가 넣음 — 저장소·문서에 적지 말 것). 표시는 참고용(기존 KE-… / 목록에 없음).
+- 한인 MSDS: 항목 값 E:G 병합, 항목 이름은 띄어쓰기에서 줄 나눔(wrapLabel), 폭 LBL_W 26 · VAL_W 74(LibreOffice로 맞춤). 로고는 Forms.gs logoHanin(825×135) + 상자 가운데 계산.
+- 샘플 'MSDS번호' 칸(공단 제출 번호) → MSDS 머리말 '관리번호'(msdsMeta). 예전엔 샘플 관리번호가 들어갔음.
+- 데이터 읽기(진단용): 내장 브라우저 앱 탭에서 `fetch(base+'/callback?nocache_id=1',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=utf-8','X-Same-Domain':'1'},body:'request='+encodeURIComponent(JSON.stringify(['getAll','[]',null,[0],null,null,1,0]))})` (base = exec 앞 주소). 같은 방식으로 runBatchUi(pw, ops, apply)도 부를 수 있음.
+- 2026-12-01: 한인 샘플 78개 구조를 물질명(OPSIN)·직접 작성으로 넣음. 남은 35개는 고분자·이름 없음·금속 착물.

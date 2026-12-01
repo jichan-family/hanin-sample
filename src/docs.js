@@ -330,6 +330,7 @@ const dotYmd = d => String(d || '').replace(/-/g, '.');
 const vlen = t => [...String(t || '')].reduce((a, ch) => a + (/[ᄀ-ᇿ　-鿿가-힯＀-￯]/.test(ch) ? 1.75 : 1), 0);
 const nLines = (t, w) => String(t == null ? '' : t).split('\n').reduce((a, l) => a + Math.max(1, Math.ceil(vlen(l) / w)), 0);
 const cut = t => String(t || '').replace(/^- /gm, '').trim();
+const LBL_W = 26, VAL_W = 74; // 한인 MSDS: 항목 이름(C열)·값(E:G 병합) 한 줄에 들어가는 글자 폭(한글 1.75)
 // 단락별 값(여러 성분이면 "[이름] 값")
 function msdsBits(M) {
   const C = M.C, has = h => C.h.includes(h), comps = M.comps, nm = c => c.s ? c.s.name : (c.name || '(이름 없음)');
@@ -361,18 +362,25 @@ async function buildMsdsHanin(inp, company) {
     put('F' + (2 + i), k, { font: { size: 8 }, v: 'middle', align: { horizontal: 'center' }, border: { top: thin, bottom: thin, left: thin, right: thin } });
     put('G' + (2 + i), v, { font: { size: 8 }, v: 'middle', align: { horizontal: 'center' }, border: { top: thin, bottom: thin, left: thin, right: thin } }); });
   box(2, 2, 4, 3); box(2, 4, 4, 5);
-  if (T.logoHanin) { const id = wb.addImage({ base64: 'data:image/png;base64,' + T.logoHanin, extension: 'png' }); ws.addImage(id, { tl: { nativeCol: 1, nativeColOff: 12 * 9525, nativeRow: 1, nativeRowOff: 5 * 9525 }, ext: { width: 168, height: 56 }, editAs: 'oneCell' }); }
+  if (T.logoHanin) { // 로고 상자(B2:C4) 가운데에 비율 유지해서 배치
+    const id = wb.addImage({ base64: 'data:image/png;base64,' + T.logoHanin, extension: 'png' });
+    const colPx = w => Math.floor(w * 7 + 5), boxW = colPx(4.5) + colPx(25), boxH = 3 * 17 * 96 / 72, ar = T.logoHaninRatio || (825 / 135);
+    let lw = boxW - 20, lh = lw / ar; if (lh > boxH - 14) { lh = boxH - 14; lw = lh * ar; }
+    ws.addImage(id, { tl: { nativeCol: 1, nativeColOff: Math.round((boxW - lw) / 2 * 9525), nativeRow: 1, nativeRowOff: Math.round((boxH - lh) / 2 * 9525) }, ext: { width: Math.round(lw), height: Math.round(lh) }, editAs: 'oneCell' }); }
   ws.pageSetup.printTitlesRow = '2:5';
   ws.headerFooter.oddFooter = '&C&"맑은 고딕"&9한인정밀화학(주)    A4(210x297mm)';
   let r = 6;
   const KO = '가나다라마바사아자차카타파하거너더러머버서어저처커터퍼허';
   const sec = t => { if (r > 6) { ws.getRow(r).height = 8; r++; } put('B' + r, t, { font: { bold: true }, v: 'bottom', align: { wrapText: false } }); ['B', 'C', 'D', 'E', 'F', 'G'].forEach(c => { ws.getCell(c + r).border = { bottom: { style: 'medium', color: { argb: navy } } }; }); ws.getRow(r).height = 20; r++; ws.getRow(r).height = 5; r++; };
-  // 항목: no=가나다 번호(없으면 들여쓴 하위 항목), 값은 E열 한 칸
+  // 항목: no=가나다 번호(없으면 들여쓴 하위 항목), 값은 E:G 병합 칸(가로로만 합침 — 한 칸처럼 고치기 쉬움)
+  // 항목 이름은 띄어쓰기 자리에서 미리 줄을 나눔(단어 중간에서 끊기지 않게)
+  const wrapLabel = (t, w, ind) => { const out = []; let cur = ''; String(t).split(' ').forEach(wd => { const nx = cur ? cur + ' ' + wd : wd; if (cur && vlen(ind + nx) > w) { out.push(cur); cur = wd; } else cur = nx; }); if (cur) out.push(cur); return out.map((l, i) => (i ? ind + (ind ? '' : ' ') : ind) + l).join('\n'); };
   const item = (no, label, val) => {
     if (no != null) put('B' + r, KO[no] + '.', { align: { horizontal: 'right' } });
-    put('C' + r, no == null ? '  ' + label : label, val === undefined ? { align: { wrapText: false } } : {});
-    if (val !== undefined) { put('D' + r, ':', { align: { horizontal: 'center' } }); put('E' + r, val === '' || val == null ? '자료없음' : cut(val)); }
-    const h = Math.max(val !== undefined ? nLines(label, 23) : 1, val !== undefined ? nLines(cut(val), 48) : 1); ws.getRow(r).height = Math.max(18, 14.5 * h + 3); r++;
+    const ind = no == null ? '  ' : '', lab = val === undefined ? ind + label : wrapLabel(label, LBL_W, ind);
+    put('C' + r, lab, val === undefined ? { align: { wrapText: false } } : {});
+    if (val !== undefined) { put('D' + r, ':', { align: { horizontal: 'center' } }); ws.mergeCells(`E${r}:G${r}`); put('E' + r, val === '' || val == null ? '자료없음' : cut(val)); }
+    const h = Math.max(val !== undefined ? lab.split('\n').length : 1, val !== undefined ? nLines(cut(val), VAL_W) : 1); ws.getRow(r).height = Math.max(18, 14.5 * h + 3); r++;
   };
   sec('1. 화학제품과 회사에 관한 정보');
   item(0, '제품명', M.s1.제품명); item(1, '제품의 권고 용도와 사용상의 제한'); item(null, '권고용도', M.s1.권고용도); item(null, '사용상의 제한', M.s1.사용제한);
