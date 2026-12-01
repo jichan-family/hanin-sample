@@ -64,3 +64,7 @@
   성분 사전의 확정값(확인 필요 아님)이 KE보다 우선. 용매 기본값(해당없음)보다는 KE가 우선.
 - app.js keEnsure: MSDS 받기 전에 모든 CAS 성분 조회 완료를 기다림. 미리보기는 S.keCache로 갱신.
 - 산안법 자동 조회는 아직 없음: 공공데이터포털 '한국산업안전보건공단_물질안전보건자료 조회 서비스'(15157612) 활용신청 후 구현 예정. 인증키는 저장소에 두지 않음(설정 화면 → 스크립트 속성 DATA_GO_KR_KEY).
+
+## v0.6.5 (2026-12-01)
+- 15번 산안법 자동 채움: Code.gs koshaSa_(안전보건공단 MSDS 오픈API, 같은 DATA_GO_KR_KEY) — chemlist?searchCnd=1(CAS)&searchWrd → chemId → chemdetail15의 msdsItemCode O02(산업안전보건법에 의한 규제) itemDetail('|' 구분)을 ', '로. keLookup 결과에 sa로 붙임(캐시키 'ke3:'). KOSHA에 없는 CAS는 '' → '확인 필요'.
+- docs.js keLaw(cas,'산안법') = r.sa. 우선순위: 성분 사전 확정값 → 공단 조회 → 용매 기본값 → '확인 필요'.
