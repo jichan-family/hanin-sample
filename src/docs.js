@@ -365,7 +365,7 @@ async function buildMsdsHanin(inp, company) {
   if (T.logoHanin) { // 로고 상자(B2:C4) 가운데에 비율 유지해서 배치
     const id = wb.addImage({ base64: 'data:image/png;base64,' + T.logoHanin, extension: 'png' });
     const colPx = w => Math.floor(w * 7 + 5), boxW = colPx(4.5) + colPx(25), boxH = 3 * 17 * 96 / 72, ar = T.logoHaninRatio || (825 / 135);
-    let lw = boxW - 20, lh = lw / ar; if (lh > boxH - 14) { lh = boxH - 14; lw = lh * ar; }
+    let lw = boxW - 56, lh = lw / ar; if (lh > boxH - 18) { lh = boxH - 18; lw = lh * ar; } // 엑셀은 열 폭(px)이 글꼴에 따라 달라 양옆 여유를 넉넉히
     ws.addImage(id, { tl: { nativeCol: 1, nativeColOff: Math.round((boxW - lw) / 2 * 9525), nativeRow: 1, nativeRowOff: Math.round((boxH - lh) / 2 * 9525) }, ext: { width: Math.round(lw), height: Math.round(lh) }, editAs: 'oneCell' }); }
   ws.pageSetup.printTitlesRow = '2:5';
   ws.headerFooter.oddFooter = '&C&"맑은 고딕"&9한인정밀화학(주)    A4(210x297mm)';
