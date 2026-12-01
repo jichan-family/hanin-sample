@@ -108,7 +108,9 @@ function showView(v) {
   window.scrollTo(0, 0);
 }
 window.navTo = (v, from, fromTab) => {
-  if (v === 'msds' && !from) { S.msds = blankMsds(); S.msdsCtx = null; }
+  if (S.view === 'msds' && (v !== 'msds' || !from) && msdsDirty() && !confirm('MSDS에 저장하지 않은 변경이 있습니다. 저장하지 않고 나갈까요?')) return;
+  if (S.view === 'msds') S.msdsBase = null;
+  if (v === 'msds' && !from) { S.msds = blankMsds(); S.msdsCtx = null; S.msdsRev = null; }
   if (v === S.view && v !== 'msds') return;
   closeAllModals(); pushNav({ t: 'view', prev: S.view, from: from || null, fromTab }); S.msdsFrom = from || null; S.msdsFromTab = fromTab; showView(v);
 };
@@ -393,6 +395,7 @@ function renderDetail() {
   else items.push(['분자식', s['분자식']], ['분자량', s['분자량']]);
   items.push(['성상', s['성상']], ['용도', s['용도']], ['고객사', s['고객사']], ['관리회사', companyOf(s)]);
   if (s['MSDS번호']) items.push(['MSDS 번호', s['MSDS번호']]);
+  if (S.pw && s['MSDS정보']) { const mi = jsonOf(s['MSDS정보']); const t = Object.keys(mi).map(k => { const [f, g] = k.split('|'), x = mi[k]; return `${f} 양식${g ? ' ' + g : ''}: 최초 ${x.최초 || '?'}${x.개정 ? ` · ${x.개정}차 개정 ${x.최종}` : ''}`; }).join(' / '); if (t) items.push(['MSDS 작성', t]); }
   if (md.방식 && md.방식 !== '없음') items.push(['개질', `${md.방식}${md.기반 ? ' · 기반: ' + ((S.samples.find(x => x.id === md.기반) || {})['제품명'] || '') : ''} · ${md.물질.map(x => x.name || x.abbr).join(', ')}`]);
   if (s['비고']) items.push(['비고', s['비고']]);
   if (s['용매농도']) items.push(['이전 형태', s['용매농도']]);
@@ -951,21 +954,30 @@ function ctInit(id, list, onChange) { CT[id] = { list: (list || []).map(c => ({ 
 const ctRestVal = L => { if (!L.some(c => c.rest)) return null; return +(100 - L.reduce((a, c) => a + (c.rest ? 0 : (+c.pct || 0)), 0)).toFixed(4); };
 function ctResolved(id) {
   const L = CT[id] ? CT[id].list : [], r = ctRestVal(L);
-  return L.filter(c => (c.name || '').trim() || (c.cas || '').trim()).map(c => { const o = { name: (c.name || '').trim(), cas: (c.cas || '').trim(), pct: c.rest ? r : (c.pct === '' || c.pct == null ? null : +c.pct), 면제번호: (c.면제번호 || '').trim() }; if (c.key) o.key = c.key; if (c.종류) o.종류 = c.종류; return o; });
+  return L.filter(c => (c.name || '').trim() || (c.cas || '').trim()).map(c => { const o = { name: (c.name || '').trim(), cas: (c.cas || '').trim(), pct: c.rest ? r : (c.pct === '' || c.pct == null ? null : +c.pct), 면제번호: keExisting(c.cas) ? '' : (c.면제번호 || '').trim() }; if (c.key) o.key = c.key; if (c.종류) o.종류 = c.종류; return o; });
 }
 const ctRaw = id => (CT[id] ? CT[id].list : []).filter(c => (c.name || '').trim() || (c.cas || '').trim()).map(c => { const o = { name: c.name || '', cas: c.cas || '', pct: c.rest ? '' : c.pct }; if (c.rest) o.rest = true; if (c.key) o.key = c.key; if (c.면제번호) o.면제번호 = c.면제번호; return o; });
 const CT_COLS = ['#14304d', '#2f80d8', '#1a7f37', '#c4520a', '#8250df', '#bf8700', '#d61f69', '#0aa3a3'];
 const ctCol = i => CT_COLS[i % CT_COLS.length];
 const CAS_RE = /^\d{2,7}-\d{2}-\d$/;
 // 기존화학물질 조회(한국환경공단 API, 서버 keLookup) — 참고 표시
+const keExisting = cas => { const r = S.keCache && S.keCache[(cas || '').trim()]; return !!(r && r !== 'wait' && !r.err && (r.ke || (r.types || []).some(t => /기존화학물질/.test(t)))); };
 function keBadge(cas) {
   cas = (cas || '').trim(); if (!CAS_RE.test(cas) || !S.keCache) return '';
   const r = S.keCache[cas]; if (!r) return '';
   if (r === 'wait') return '<span class="b etc" title="기존화학물질 목록 조회 중">조회 중…</span>';
   if (r.err) return '';
-  if (r.ke || (r.types || []).some(t => /기존화학물질/.test(t))) return `<span class="b ok" title="${esc(['기존화학물질 목록에 있음(참고)', r.ke, ...(r.types || [])].filter(Boolean).join('\n'))}">기존${r.ke ? ' ' + esc(r.ke) : ''}</span>`;
-  if ((r.types || []).length) return `<span class="b wait" title="${esc(['KE번호 없음 · 아래 분류로 등재(참고, NCIS에서 확인)', ...r.types].join('\n'))}">KE 없음·분류 있음</span>`;
-  return '<span class="b wait" title="한국환경공단 화학물질 정보에서 KE번호를 찾지 못했습니다. 신규화학물질일 수 있어 면제번호가 필요할 수 있습니다(참고용, NCIS에서 확인).">목록에 없음</span>';
+  if (keExisting(cas)) return `<span class="b ok" title="${esc(['기존화학물질 목록에 있음(참고, NCIS에서 확인)', r.ke, ...(r.types || [])].filter(Boolean).join('\n'))}">기존물질</span>`;
+  if ((r.types || []).length) return `<span class="b wait" title="${esc(['KE번호 없음 · 아래 분류로 등재(참고, NCIS에서 확인)', ...r.types].join('\n'))}">확인 필요</span>`;
+  return '<span class="b wait" title="한국환경공단 화학물질 정보에서 KE번호를 찾지 못했습니다. 신규화학물질일 수 있어 면제번호가 필요할 수 있습니다(참고용, NCIS에서 확인).">신규물질</span>';
+}
+// 기존물질이면 면제번호 칸을 잠그고 비움
+function ctExLock(id, i) {
+  const c = CT[id] && CT[id].list[i], el = $(`${id}_ex${i}`); if (!c || !el) return;
+  const lock = keExisting(c.cas);
+  if (lock && c.면제번호) { c.면제번호 = ''; c.autoEx = ''; }
+  el.disabled = lock; el.value = lock ? '' : (c.면제번호 || ''); el.placeholder = lock ? '기존물질 — 필요 없음' : '있으면';
+  el.title = lock ? '기존화학물질 목록에 있는 물질이라 면제번호가 필요 없습니다(참고, NCIS에서 확인).' : '';
 }
 function ctKeAll(id) {
   if (S.noDataKey || !CT[id]) return; S.keCache = S.keCache || {};
@@ -974,7 +986,7 @@ function ctKeAll(id) {
   call('keLookup', need).then(res => {
     if (res && res.noKey) { S.noDataKey = true; need.forEach(c => { delete S.keCache[c]; }); }
     else need.forEach(c => { S.keCache[c] = (res && res[c]) || { err: true }; });
-    Object.keys(CT).forEach(t => CT[t].list.forEach((x, i) => { const st = $(`${t}_st${i}`); if (st) st.innerHTML = ctStatus(t, i); }));
+    Object.keys(CT).forEach(t => { CT[t].list.forEach((x, i) => { const st = $(`${t}_st${i}`); if (st) st.innerHTML = ctStatus(t, i); ctExLock(t, i); }); if (CT[t].onChange) CT[t].onChange(); });
   }).catch(() => { need.forEach(c => { S.keCache[c] = { err: true }; }); });
 }
 function ctStatus(id, i) {
@@ -986,17 +998,17 @@ function ctStatus0(c, id, i) {
   if (c.unknown) return `<span class="b bad" title="사전에 없는 이름입니다. CAS를 넣거나 [사전에 추가]하세요.">못 읽음</span>`;
   const s = Docs.compData(c); if (s) return `<span class="b ok" title="${esc(s.name + (s.src ? ' · ' + s.src : ''))}">자료 있음</span>`;
   if (c.cas) return `<span class="b wait">자료 없음</span><button class="sm" onclick="dictOpen(null,'${id}',${i})">사전에 추가</button>`;
-  return '<span class="b etc">신규 물질</span>';
+  return '<span class="b etc" title="CAS가 없고 사전에도 없는 물질">신규물질</span>';
 }
 function ctDraw(id) {
   const T = CT[id], el = $(id); if (!el) return;
   const used = new Set(T.list.map(c => c.key).filter(Boolean));
-  el.innerHTML = `<table class="ctbl"><thead><tr><th>물질명</th><th style="width:112px">CAS</th><th style="width:78px">함량(%)</th><th style="width:132px">면제번호</th><th style="width:180px">자료</th><th style="width:34px"></th></tr></thead><tbody>` +
+  el.innerHTML = `<table class="ctbl"><thead><tr><th>물질명</th><th style="width:104px">CAS</th><th style="width:70px">함량(%)</th><th style="width:158px">면제번호</th><th style="width:150px">자료</th><th style="width:30px"></th></tr></thead><tbody>` +
     T.list.map((c, i) => `<tr class="${c.unknown ? 'bad' : ''}">
       <td><div class="ctname"><span class="ctno" style="background:${ctCol(i)}" title="아래 비율 막대의 같은 색">${i + 1}</span><input value="${esc(c.name)}" placeholder="이름 또는 약어 (예: DMSO)" oninput="ctSet('${id}',${i},'name',this.value)" onchange="ctMatch('${id}',${i},'name')"></div></td>
       <td><input value="${esc(c.cas)}" placeholder="없으면 비움" oninput="ctSet('${id}',${i},'cas',this.value)" onchange="ctMatch('${id}',${i},'cas')"></td>
       <td><input value="${c.rest ? '나머지' : esc(c.pct)}" placeholder="% 또는 나머지" oninput="ctSet('${id}',${i},'pct',this.value)" style="text-align:right"></td>
-      <td><input value="${esc(c.면제번호 || '')}" placeholder="있으면" oninput="ctSet('${id}',${i},'면제번호',this.value)"></td>
+      <td><input id="${id}_ex${i}" value="${esc(keExisting(c.cas) ? '' : c.면제번호 || '')}" placeholder="${keExisting(c.cas) ? '기존물질 — 필요 없음' : '있으면'}" ${keExisting(c.cas) ? 'disabled title="기존화학물질 목록에 있는 물질이라 면제번호가 필요 없습니다(참고, NCIS에서 확인)."' : ''} oninput="ctSet('${id}',${i},'면제번호',this.value)"></td>
       <td id="${id}_st${i}" class="ctst">${ctStatus(id, i)}</td>
       <td><button class="sm ghost" title="행 삭제" onclick="ctDel('${id}',${i})">×</button></td></tr>`).join('') + `</tbody></table>
     <div class="row" style="margin-top:8px"><button class="sm" onclick="ctAdd('${id}')">+ 행 추가</button><button class="sm" onclick="pasteOpen('${id}')">붙여넣기</button>
@@ -1048,7 +1060,7 @@ window.ctMatch = (id, i, from) => {
     else c.warn = '';
   }
   const ex = sampleExFor(c.name, c.cas);
-  if (!c.면제번호 || c.autoEx) { const no = ex && ex.no ? ex.no : ''; c.면제번호 = no; c.autoEx = no; }
+  if ((!c.면제번호 || c.autoEx) && !keExisting(c.cas)) { const no = ex && ex.no ? ex.no : ''; c.면제번호 = no; c.autoEx = no; }
   if (was.cas !== c.cas || was.ex !== c.면제번호 || was.warn !== c.warn) { ctDraw(id); if (CT[id].onChange) CT[id].onChange(); }
   else { const st = $(`${id}_st${i}`); if (st) st.innerHTML = ctStatus(id, i); ctKeAll(id); }
 };
@@ -1101,7 +1113,7 @@ window.batchMsds = async () => {
   for (let i = 0; i < S.pasteRes.length; i++) {
     const p = S.pasteRes[i]; flash('pasteMsg', `만드는 중… ${i + 1}/${S.pasteRes.length} (${esc(p.product)})`);
     ctInit('m_comp', p.comps); const M = msdsMeta({ ...base, 제품명: p.product, 성분: ctResolved('m_comp') });
-    try { const { blob } = await Docs.buildMsdsXlsx(M, ci); await Docs.deliver(blob, msdsFileName(M), 'xlsx', 'orig'); await msdsLog(M); }
+    try { const { blob } = await Docs.buildMsdsXlsx(M, ci); await Docs.deliver(blob, msdsFileName(M), 'xlsx', 'orig'); await msdsRecord(M); }
     catch (e) { flash('pasteMsg', `${esc(p.product)}: ${errMsg(e)}`, false); return; }
   }
   flash('pasteMsg', `✓ ${S.pasteRes.length}개를 받았습니다. 노란 칸을 확인하세요.`); ctInit('m_comp', [], msdsPreview); msdsPreview(); renderMsdsHist();
@@ -1122,8 +1134,10 @@ function msdsFromSample(s, ship) {
     comps = [{ name: (ex && ex.e['통지물질명']) || s['물질명'] || s['제품명'], cas: s.CAS || '', pct: f && f.t === 'sol' ? String(f.p) : '100', 면제번호: exNo, 종류: kindsOf(s).includes('고분자') ? '고분자' : '신규 물질' }];
     if (f && f.t === 'sol') f.s.forEach(x => { const v = Docs.SOLV[x.k]; if (v) comps.push({ name: v.name, cas: v.cas, key: x.k, pct: String(x.p) }); });
   }
-  S.msdsCtx = { sid: s.id };
+  S.msdsCtx = { sid: s.id }; S.msdsRev = null;
   S.msds = { 제품명: s['제품명'], 양식: form, 성분: comps, 성상: s['성상'] || '', 색상: '', 용도: '연구개발용', 분자량: kindsOf(s).includes('고분자') || kindsOf(s).includes('혼합물') ? '' : (s['분자량'] || (mol ? chemInfo(mol).mw : '')) };
+  const saved = jsonOf(s['MSDS정보'])[`${form}|${formTag(comps)}`];
+  if (saved && saved.입력) { const o = saved.입력; S.msds = { ...S.msds, 성분: Docs.toComps(o).map(c => ({ ...c, pct: c.pct == null ? '' : String(c.pct) })), 성상: o.성상 || S.msds.성상, 색상: o.색상 || '', 용도: o.용도 || '연구개발용', 분자량: o.분자량 || S.msds.분자량 }; S.msdsNote = `${saved.저장일 || ''} 저장한 MSDS 내용을 불러왔습니다.`; }
 }
 function msdsRefresh() {
   const M = S.msds; Docs.setDict(rows('성분사전'));
@@ -1133,9 +1147,20 @@ function msdsRefresh() {
   ctInit('m_comp', M.성분, msdsPreview);
   $('m_msg').textContent = ''; msdsPreview(); renderMsdsHist();
   const c = S.msdsCtx, s = c && S.samples.find(x => x.id === c.sid);
-  $('m_from').innerHTML = s ? `<button class="linkbtn" onclick="msdsBackToSample()" title="샘플로 돌아가기">← ${esc(s['관리번호'] || '')} ${esc(s['제품명'])}</button>` : '';
+  $('m_from').innerHTML = s ? `<button class="sm" onclick="msdsBackToSample()">← ${esc(s['관리번호'] || '')} ${esc(s['제품명'])} 샘플로 돌아가기</button>` : '';
+  if (S.msdsNote) { flash('m_msg', esc(S.msdsNote)); S.msdsNote = ''; }
+  msdsMarkClean(); msdsBtns();
 }
-window.msdsBackToSample = () => { const c = S.msdsCtx; if (!c) return; navTo('list'); setTimeout(() => showDetail(c.sid, false, S.msdsFromTab || 'ship'), 50); };
+// 저장 버튼 글자: 샘플에서 열었으면 [저장](그 샘플에), 제품명을 바꿨으면 [새 샘플로 저장], 처음부터면 [저장](샘플 목록에 등록)
+function msdsBtns() {
+  const b = $('m_save'), tip = $('m_target'); if (!b) return;
+  const t = msdsTarget({ 제품명: $('m_제품명').value.trim() });
+  b.textContent = t.mode === 'copy' ? '새 샘플로 저장' : '저장';
+  const txt = t.mode === 'same' || t.mode === 'match' ? `→ ${t.s['관리번호'] || ''} ${t.s['제품명']}에 저장` : t.mode === 'copy' ? `→ ${t.s['관리번호'] || ''}을 복사해 새 샘플로` : '→ 샘플 목록에 새로 등록';
+  b.title = txt.replace('→ ', ''); if (tip) tip.textContent = txt;
+  const d = $('m_dirty'); if (d) d.style.display = msdsDirty() ? '' : 'none';
+}
+window.msdsBackToSample = () => { const c = S.msdsCtx; if (!c) return; if (msdsDirty() && !confirm('저장하지 않은 변경이 있습니다. 저장하지 않고 나갈까요?')) return; S.msdsBase = null; navTo('list'); setTimeout(() => showDetail(c.sid, false, S.msdsFromTab || 'ship'), 50); };
 const companyInfoFor = form => { const c = coOf(form) || {}; return { 회사명: c['회사명'] || '', 주소: c['주소'] || '', 전화: c['전화'] || '' }; };
 window.msdsPick = () => { const s = S.samples.find(x => x['제품명'] === $('m_제품명').value); if (s) { msdsFromSample(s, shipsOf(s.id)[0]); msdsRefresh(); } };
 // 형태 꼬리표(파일 이름·개정 구분): 액체 용매가 있으면 "(용질 % 용매+용매)"
@@ -1144,11 +1169,50 @@ function formTag(comps) {
   const p = +(100 - liq.reduce((a, c) => a + (+c.pct || 0), 0)).toFixed(2);
   return `(${p}% ${liq.map(c => SOLV_SHORT[c.key] || (Docs.compData(c) || {}).syn || c.name).join('+')})`;
 }
+// ----- MSDS 작성 정보: 샘플에 있으면 샘플 'MSDS정보'(양식|형태별), 없으면 'MSDS이력'(제품명·양식·형태당 한 줄) -----
+const msdsKey = M => `${M.양식 || '한인'}|${M.형태 || ''}`;
+const jsonOf = t => { try { return JSON.parse(t || '{}') || {}; } catch (e) { return {}; } };
+// 이 MSDS가 저장될 샘플: {s, mode:'same'|'copy'|'match'|'new'}
+function msdsTarget(M) {
+  const c = S.msdsCtx, cs = c && S.samples.find(x => x.id === c.sid), nm = (M.제품명 || '').trim();
+  if (cs) return cs['제품명'] === nm ? { s: cs, mode: 'same' } : { s: cs, mode: 'copy' };
+  const m = nm && S.samples.find(x => x['제품명'] === nm); return m ? { s: m, mode: 'match' } : { s: null, mode: 'new' };
+}
+function msdsHistOf(M) { return rows('MSDS이력').filter(h => h['제품명'] === M.제품명 && (h['양식'] || '한인') === (M.양식 || '한인') && (jsonOf(h['입력']).형태 || '') === (M.형태 || '')).sort((a, b) => String(a['작성일'] || '').localeCompare(String(b['작성일'] || ''))); }
+function msdsInfoOf(M) {
+  const t = msdsTarget(M);
+  if (t.s && t.mode !== 'copy') { const i = jsonOf(t.s['MSDS정보'])[msdsKey(M)]; return i ? { ...i } : null; }
+  if (t.mode === 'copy') return null;
+  const h = msdsHistOf(M)[0]; if (!h) return null; const o = jsonOf(h['입력']);
+  return { 최초: h['작성일'], 개정: +h['개정차수'] || 0, 최종: o.최종 || '', 개정기록: o.개정기록 || [], hid: h.id };
+}
 function msdsMeta(M) {
   M.형태 = formTag(M.성분 || []);
-  const hist = rows('MSDS이력').filter(h => { let t = ''; try { t = JSON.parse(h['입력'] || '{}').형태 || ''; } catch (e) {} return h['제품명'] === M.제품명 && h['양식'] === M.양식 && t === M.형태; }).sort((a, b) => (a['작성일'] || '').localeCompare(b['작성일'] || ''));
-  M.개정차수 = hist.length; M.최초작성일 = hist.length ? hist[0]['작성일'] : S.today; M.작성일 = S.today;
-  const sm = S.samples.find(x => x['제품명'] === M.제품명); M.관리번호 = sm ? sm['MSDS번호'] || '' : ''; return M; // 머리말 '관리번호' = 공단 MSDS 번호(제출한 제품만)
+  const info = msdsInfoOf(M), rev = S.msdsRev;
+  M.최초작성일 = (info && info.최초) || S.today; M.개정차수 = (info && info.개정) || 0; M.작성일 = M.개정차수 ? ((info && info.최종) || S.today) : M.최초작성일;
+  if (rev) { M.개정차수 += 1; M.작성일 = rev.일; }
+  const t = msdsTarget(M); M.관리번호 = t.s && t.mode !== 'copy' ? t.s['MSDS번호'] || '' : ''; // 머리말 '관리번호' = 공단 MSDS 번호(제출한 제품만)
+  M._info = info; return M;
+}
+const msdsSnap = () => { const M = S.msds; return JSON.stringify([$('m_제품명').value.trim(), segVal('m_양식'), ...['성상', '색상', '용도', '분자량'].map(k => $('m_' + k).value.trim()), ctRaw('m_comp')]); };
+const msdsDirty = () => S.view === 'msds' && S.msdsBase != null && msdsSnap() !== S.msdsBase;
+function msdsMarkClean() { try { S.msdsBase = msdsSnap(); } catch (e) { S.msdsBase = null; } }
+// 받거나 저장한 MSDS의 작성 정보(최초·개정)를 남김. 샘플에 있는 제품은 샘플에, 없으면 작성 이력에
+async function msdsRecord(M, withInput) {
+  if (!S.pw) return;
+  const t = msdsTarget(M), info = msdsInfoOf(M) || {}, rev = S.msdsRev;
+  const entry = { 최초: info.최초 || M.최초작성일, 개정: M.개정차수, 최종: M.개정차수 ? M.작성일 : '', 개정기록: [...(info.개정기록 || []), ...(rev ? [{ 일: rev.일, 내용: rev.내용 || '' }] : [])],
+    입력: { 형태: M.형태, 성분: M.성분, 성상: M.성상, 색상: M.색상, 용도: M.용도, 분자량: M.분자량 }, 저장일: S.today };
+  if (t.s && (t.mode === 'same' || t.mode === 'match')) {
+    const all = jsonOf(t.s['MSDS정보']); all[msdsKey(M)] = entry;
+    const r = await save('샘플', Object.assign({}, t.s, { MSDS정보: JSON.stringify(all) })); S.samples = rows('샘플'); S.msdsCtx = { sid: r.id };
+  } else if (t.mode === 'new') {
+    const h = msdsHistOf(M);
+    const o = { 제품명: M.제품명, 양식: M.양식, 입력: JSON.stringify({ ...entry.입력, 최종: entry.최종, 개정기록: entry.개정기록 }), 작성일: entry.최초, 개정차수: String(entry.개정) };
+    if (h[0]) o.id = h[0].id; await save('MSDS이력', o);
+    for (const x of h.slice(1)) await remove('MSDS이력', x.id);
+  }
+  S.msdsRev = null;
 }
 function msdsRead() {
   const M = S.msds; M.제품명 = $('m_제품명').value.trim(); M.양식 = segVal('m_양식') || '한인';
@@ -1169,15 +1233,12 @@ async function msdsPreview() {
     <div>유해·위험문구</div><div>${C.C.h.join(', ') || '없음'}</div>
     <div>운송(14번)</div><div>${C.s14.un === '해당없음' ? '해당없음' : `UN ${esc(C.s14.un)} · ${esc(C.s14.name)} · ${esc(C.s14.cls)}급 · 용기등급 ${esc(C.s14.pg)}`}</div>
     <div>위험물(15번)</div><div>${esc(C.s15.위험물)}</div>
-    <div>개정</div><div>${M.개정차수 ? `${M.개정차수}차 개정 (최초 ${esc(M.최초작성일)})` : '최초 작성'}</div></div>` +
+    <div>개정</div><div>${M.개정차수 ? `${M.개정차수}차 개정 ${esc(M.작성일)} (최초 ${esc(M.최초작성일)})` : `최초 작성 ${esc(M.최초작성일)}`}${S.msdsRev ? ` <span class="b wait" title="받거나 저장하면 기록됩니다">개정 예정</span> <button class="sm" onclick="msdsRevCancel()">개정 취소</button>` : ''}</div></div>` +
     (w.length ? `<div class="wl" style="margin-top:12px">${w.map(x => `<div>${esc(x)}</div>`).join('')}</div>` : '');
+  msdsBtns();
 }
 window.msdsPreview = msdsPreview;
 const msdsFileName = M => { const s = S.samples.find(x => x['제품명'] === M.제품명); return `${s ? baseName(s) : Docs.safeName(M.제품명)}_MSDS${M.양식 !== '한인' ? '(' + Docs.safeName(M.양식) + ')' : ''}${Docs.safeName(M.형태)}${M.개정차수 ? '_개정' + M.개정차수 : ''}`; };
-async function msdsLog(M) {
-  if (!S.pw || !$('m_hist').checked) return;
-  await save('MSDS이력', { 제품명: M.제품명, 양식: M.양식, 입력: JSON.stringify({ 형태: M.형태, 성분: M.성분, 성상: M.성상, 색상: M.색상, 용도: M.용도, 분자량: M.분자량 }), 작성일: S.today, 개정차수: String(M.개정차수) });
-}
 window.makeMsds = async fmtK => {
   const M = msdsRead(); if (!M.제품명) { flash('m_msg', '제품명을 입력하세요.', false); return; }
   if (!M.성분.length) { flash('m_msg', '성분을 한 줄 이상 넣으세요.', false); return; }
@@ -1186,47 +1247,81 @@ window.makeMsds = async fmtK => {
   const ci = companyInfoFor(M.양식); flash('m_msg', fmtK === 'orig' ? '만드는 중…' : 'PDF로 바꾸는 중… (몇 초 걸려요)');
   try {
     const { blob } = await Docs.buildMsdsXlsx(M, ci);
-    await Docs.deliver(blob, msdsFileName(M), 'xlsx', fmtK); await msdsLog(M);
+    await Docs.deliver(blob, msdsFileName(M), 'xlsx', fmtK);
+    try { await msdsRecord(M); } catch (e) { console.error(e); }
     flash('m_msg', '✓ 내려받았습니다. 노란 칸을 확인한 뒤 PC에 저장하세요.'); msdsPreview(); renderMsdsHist();
   } catch (e) { flash('m_msg', '만들지 못했습니다: ' + errMsg(e), false); }
 };
 window.cancelMsds = () => {
   const M = msdsRead(), touched = M.제품명 || M.성분.length || M.성상 || M.색상;
-  if (touched && !confirm('작성 중인 내용을 지우고 새로 시작할까요?')) return;
-  S.msds = blankMsds(); S.msdsCtx = null; msdsRefresh();
+  if (touched && !confirm('작성 중인 내용을 모두 지우고 처음부터 다시 쓸까요? (저장된 샘플·이력은 그대로입니다)')) return;
+  S.msds = blankMsds(); S.msdsCtx = null; S.msdsRev = null; msdsRefresh();
 };
-// MSDS로 만든 제품을 샘플로 저장(관리번호 생성). 성분이 여러 개면 혼합물
-window.msdsToSample = () => busy(async () => {
+// [저장]: 샘플에서 열었으면 그 샘플에, 제품명을 바꿨으면 복사해 새 샘플로, 처음부터면 샘플 목록에 등록
+window.msdsSave = () => busy(async () => {
   const M = msdsRead(); if (!M.제품명) { flash('m_msg', '제품명을 입력하세요.', false); return; }
   if (!S.pw) { flash('m_msg', '편집 모드에서 저장할 수 있습니다.', false); return; }
-  const ex = S.samples.find(x => x['제품명'] === M.제품명), raw = ctRaw('m_comp'), mix = raw.length > 1;
+  if (CT.m_comp.list.some(c => c.unknown)) { flash('m_msg', '빨간 줄(못 읽은 성분)을 먼저 고치세요.', false); return; }
+  const t = msdsTarget(M), raw = ctRaw('m_comp'), mix = raw.length > 1;
   const co = coNames().includes(M.양식) ? M.양식 : '한인';
-  if (ex && !confirm(`"${M.제품명}"은 이미 ${ex['관리번호'] || ''} 샘플로 있습니다. 성분을 이 내용으로 바꿀까요?`)) return;
-  if (!ex && !confirm(`"${M.제품명}"을 ${co} 샘플로 등록할까요? (관리번호는 자동)`)) return;
-  const o = Object.assign({}, ex || { 관리회사: co, 명의: co }, { 제품명: M.제품명, 성상: M.성상 || (ex && ex['성상']) || '' });
-  if (mix) { o['종류'] = [...new Set([...kindsOf(o).filter(k => k !== '단분자'), '혼합물'])].join(','); o['성분'] = JSON.stringify(raw); }
-  else if (!ex) { o['종류'] = '단분자'; o['물질명'] = raw[0] ? raw[0].name : ''; o['CAS'] = raw[0] ? raw[0].cas : ''; }
-  try { const r = await save('샘플', o); S.samples = rows('샘플'); S.msdsCtx = { sid: r.id }; msdsRefresh(); render(); flash('m_msg', `✓ ${esc(r['관리번호'] || '')} ${esc(r['제품명'])} 샘플로 저장했습니다.`); }
-  catch (e) { flash('m_msg', '저장하지 못했습니다: ' + errMsg(e), false); }
+  let o, msg;
+  if (t.mode === 'same' || t.mode === 'match') {
+    o = Object.assign({}, t.s); const ch = [];
+    if (M.성상 && M.성상 !== (t.s['성상'] || '')) { o['성상'] = M.성상; ch.push(`성상: ${t.s['성상'] || '(없음)'} → ${M.성상}`); }
+    if (kindsOf(t.s).includes('혼합물')) { const v = JSON.stringify(raw); if (v !== (t.s['성분'] || '')) { o['성분'] = v; ch.push('성분: ' + compSummary(raw)); } }
+    ch.push(`MSDS 작성 정보(${M.양식}${M.형태 ? ' ' + M.형태 : ''}): 최초 ${M.최초작성일}${M.개정차수 ? `, ${M.개정차수}차 개정 ${M.작성일}` : ''}`);
+    if (!confirm(`${t.s['관리번호'] || ''} ${t.s['제품명']}에 저장합니다.\n\n${ch.map(x => '· ' + x).join('\n')}`)) return;
+    msg = `✓ ${esc(t.s['관리번호'] || '')} ${esc(t.s['제품명'])}에 저장했습니다.`;
+  } else if (t.mode === 'copy') {
+    if (!confirm(`${t.s['관리번호'] || ''} ${t.s['제품명']}을 복사해 새 샘플 "${M.제품명}"로 등록합니다.\n구조·종류·관리회사는 가져오고, 신고면제·출고 기록·MSDS 번호는 가져오지 않습니다.`)) return;
+    o = {}; ['물질명', 'CAS', '종류', '원액용액', '용매농도', '분자식', '분자량', 'idcode', '좌표', '검색값', '성상', '용도', '고객사', '고객사담당자', '단량체', '관리회사', '기타회사', '개질', '성분'].forEach(k => { if (t.s[k]) o[k] = t.s[k]; });
+    o['제품명'] = M.제품명; o['명의'] = o['관리회사'] === '기타' ? (o['기타회사'] || '') : o['관리회사']; if (M.성상) o['성상'] = M.성상; o['비고'] = `${t.s['관리번호'] || t.s['제품명']}에서 복사`;
+    if (mix || kindsOf(t.s).includes('혼합물')) { o['종류'] = [...new Set([...kindsOf(o).filter(k => k !== '단분자'), '혼합물'])].join(','); o['성분'] = JSON.stringify(raw); }
+    msg = `✓ 새 샘플로 등록했습니다.`;
+  } else {
+    if (!confirm(`"${M.제품명}"을 ${co} 샘플로 샘플 목록에 등록할까요? (관리번호는 자동)`)) return;
+    o = { 관리회사: co, 명의: co, 제품명: M.제품명, 성상: M.성상 || '' };
+    if (mix) { o['종류'] = '혼합물'; o['성분'] = JSON.stringify(raw); } else { o['종류'] = '단분자'; o['물질명'] = raw[0] ? raw[0].name : ''; o['CAS'] = raw[0] ? raw[0].cas : ''; }
+    msg = `✓ 샘플 목록에 등록했습니다.`;
+  }
+  try {
+    const r = await save('샘플', o); S.samples = rows('샘플'); S.msdsCtx = { sid: r.id };
+    await msdsRecord(M); const sv = S.samples.find(x => x.id === r.id) || r;
+    if (t.mode === 'new') { for (const h of rows('MSDS이력').filter(h => h['제품명'] === M.제품명)) { const hm = jsonOf(h['입력']); const k = `${h['양식'] || '한인'}|${hm.형태 || ''}`; if (k !== msdsKey(M)) { const all = jsonOf(sv['MSDS정보']); if (!all[k]) { all[k] = { 최초: h['작성일'], 개정: 0, 최종: '', 개정기록: [], 입력: hm, 저장일: h['작성일'] }; await save('샘플', Object.assign({}, sv, { MSDS정보: JSON.stringify(all) })); S.samples = rows('샘플'); } } await remove('MSDS이력', h.id); } }
+    msdsRefresh(); render(); flash('m_msg', t.mode === 'same' || t.mode === 'match' ? msg : `✓ ${esc(sv['관리번호'] || '')} ${esc(sv['제품명'])} — ${msg.replace('✓ ', '')}`);
+  } catch (e) { flash('m_msg', '저장하지 못했습니다: ' + errMsg(e), false); }
 }, '저장 중…');
+// [개정판으로 만들기]: 필요할 때만 개정 차수를 올림(받거나 저장할 때 기록)
+window.msdsRevise = () => {
+  const M = msdsRead(); if (!M.제품명) { flash('m_msg', '제품명을 입력하세요.', false); return; }
+  if (!M._info && !S.msdsRev) { alert('아직 받거나 저장한 적이 없는 MSDS입니다. 처음 받으면 최초 작성으로 만들어집니다.'); return; }
+  if (S.msdsRev) { flash('m_msg', '이미 개정 예정입니다. 받거나 저장하면 기록됩니다.'); return; }
+  const d = prompt(`${(M._info.개정 || 0) + 1}차 개정판을 만듭니다. 개정일 (YYYY-MM-DD)`, S.today); if (d == null) return;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d.trim())) { alert('날짜는 2026-12-05처럼 써 주세요.'); return; }
+  const n = prompt('개정 내용 (앱에만 기록, 비워도 됨)', '') ; if (n == null) return;
+  S.msdsRev = { 일: d.trim(), 내용: n.trim() }; msdsPreview(); flash('m_msg', `${(M._info.개정 || 0) + 1}차 개정 예정 — Excel·PDF를 받거나 [저장]하면 기록됩니다.`);
+};
+window.msdsRevCancel = () => { S.msdsRev = null; msdsPreview(); flash('m_msg', '개정을 취소했습니다.'); };
+window.addEventListener('beforeunload', e => { if (msdsDirty()) { e.preventDefault(); e.returnValue = ''; } });
 // 작성 이력: 찾아보고 다시 만들기
 function renderMsdsHist() {
   const q = ($('m_hq') && $('m_hq').value || '').trim().toLowerCase();
-  const L = rows('MSDS이력').map(h => { let o = {}; try { o = JSON.parse(h['입력'] || '{}'); } catch (e) {} const comps = Docs.toComps(o); return { h, o, comps, sum: comps.map(c => `${c.name}${c.pct != null && c.pct !== '' ? ' ' + c.pct + '%' : ''}`).join(' · ') }; })
+  const inS = new Set(S.samples.map(x => x['제품명']));
+  const L = rows('MSDS이력').filter(h => !inS.has(h['제품명'])).map(h => { let o = {}; try { o = JSON.parse(h['입력'] || '{}'); } catch (e) {} const comps = Docs.toComps(o); return { h, o, comps, sum: comps.map(c => `${c.name}${c.pct != null && c.pct !== '' ? ' ' + c.pct + '%' : ''}`).join(' · ') }; })
     .filter(x => !q || [x.h['제품명'], x.h['양식'], x.sum, ...x.comps.map(c => c.cas)].some(v => String(v || '').toLowerCase().includes(q)))
     .sort((a, b) => String(b.h['작성일'] || '').localeCompare(String(a.h['작성일'] || '')) || String(b.h['수정일'] || '').localeCompare(String(a.h['수정일'] || '')));
   if (!$('m_hlist')) return;
   $('m_hlist').innerHTML = L.length ? `<table class="tbl"><tr><th style="width:96px">작성일</th><th style="width:130px">제품명</th><th style="width:70px">양식</th><th>성분</th><th style="width:60px">개정</th><th style="width:70px"></th></tr>` +
     L.slice(0, 100).map(x => `<tr><td>${esc(x.h['작성일'])}</td><td style="white-space:nowrap"><b>${esc(x.h['제품명'])}</b></td><td>${esc(x.h['양식'])}</td><td class="hint">${esc(x.sum)}</td><td>${+x.h['개정차수'] ? x.h['개정차수'] + '차' : '최초'}</td>
       <td><button class="sm" onclick="msdsLoadHist('${x.h.id}')">불러오기</button></td></tr>`).join('') + '</table>' + (L.length > 100 ? `<p class="hint">${L.length}건 중 100건만 보입니다. 검색으로 좁혀 주세요.</p>` : '')
-    : `<div class="emptybox">${q ? '찾는 이력이 없습니다.' : 'MSDS를 만들면(이력 남기기 켜짐) 여기에 쌓입니다.'}</div>`;
+    : `<div class="emptybox">${q ? '찾는 이력이 없습니다.' : '샘플 목록에 없는 제품의 MSDS를 받으면 여기에 남습니다. 샘플에 있는 제품은 샘플 상세에서 확인하세요.'}</div>`;
 }
 window.renderMsdsHist = renderMsdsHist;
 window.msdsLoadHist = id => {
   const h = rows('MSDS이력').find(x => x.id === id); if (!h) return; let o = {}; try { o = JSON.parse(h['입력'] || '{}'); } catch (e) {}
   S.msds = { 제품명: h['제품명'], 양식: h['양식'] || '한인', 성분: Docs.toComps(o).map(c => ({ ...c, pct: c.pct == null ? '' : String(c.pct) })), 성상: o.성상 || '', 색상: o.색상 || '', 용도: o.용도 || '연구개발용', 분자량: o.분자량 || (o.용질 && o.용질.mw) || '' };
-  const s = S.samples.find(x => x['제품명'] === h['제품명']); S.msdsCtx = s ? { sid: s.id } : null;
-  msdsRefresh(); window.scrollTo(0, 0); flash('m_msg', `${esc(h['작성일'])} 이력을 불러왔습니다. 고쳐서 다시 받으면 개정판이 됩니다.`);
+  const s = S.samples.find(x => x['제품명'] === h['제품명']); S.msdsCtx = s ? { sid: s.id } : null; S.msdsRev = null;
+  msdsRefresh(); window.scrollTo(0, 0); flash('m_msg', `${esc(h['작성일'])} 이력을 불러왔습니다. 고쳐서 다시 받아도 개정판이 되지 않습니다(필요하면 [개정판으로 만들기]).`);
 };
 
 // ---------- 성분 사전 (설정) ----------

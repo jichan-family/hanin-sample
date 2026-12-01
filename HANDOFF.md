@@ -50,3 +50,9 @@
 - 샘플 'MSDS번호' 칸(공단 제출 번호) → MSDS 머리말 '관리번호'(msdsMeta). 예전엔 샘플 관리번호가 들어갔음.
 - 데이터 읽기(진단용): 내장 브라우저 앱 탭에서 `fetch(base+'/callback?nocache_id=1',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=utf-8','X-Same-Domain':'1'},body:'request='+encodeURIComponent(JSON.stringify(['getAll','[]',null,[0],null,null,1,0]))})` (base = exec 앞 주소). 같은 방식으로 runBatchUi(pw, ops, apply)도 부를 수 있음.
 - 2026-12-01: 한인 샘플 78개 구조를 물질명(OPSIN)·직접 작성으로 넣음. 남은 35개는 고분자·이름 없음·금속 착물.
+
+## v0.6.0 (2026-12-01)
+- 샘플 등록·수정(#form)은 모달 DOM 그대로, CSS로 왼쪽 메뉴 옆 전체 화면(위 [← 돌아가기], 아래 고정 저장 막대).
+- MSDS 작성 정보: 샘플 칸 'MSDS정보' JSON {"양식|형태": {최초, 개정, 최종, 개정기록[{일,내용}], 입력{성분…}, 저장일}}. 샘플에 없는 제품만 'MSDS이력'(제품명·양식·형태당 한 줄, 덮어씀). msdsTarget(same/match/copy/new), msdsMeta, msdsRecord(받을 때·저장할 때), msdsSave, msdsRevise(S.msdsRev).
+- 개정은 [개정판으로 만들기]로만. 16번은 횟수·날짜만. 제품명 바꿔 저장 = 원래 샘플 복사해 새 샘플(신고면제·출고·MSDS번호 제외).
+- 성분 표: keExisting(cas)면 배지 '기존물질', 면제번호 칸 잠금(ctExLock). 못 찾으면 '신규물질'.
