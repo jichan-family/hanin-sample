@@ -1006,7 +1006,7 @@ function ctDraw(id) {
   el.innerHTML = `<table class="ctbl"><thead><tr><th>물질명</th><th style="width:104px">CAS</th><th style="width:70px">함량(%)</th><th style="width:158px">면제번호</th><th style="width:150px">자료</th><th style="width:30px"></th></tr></thead><tbody>` +
     T.list.map((c, i) => `<tr class="${c.unknown ? 'bad' : ''}">
       <td><div class="ctname"><span class="ctno" style="background:${ctCol(i)}" title="아래 비율 막대의 같은 색">${i + 1}</span><input value="${esc(c.name)}" placeholder="이름 또는 약어 (예: DMSO)" oninput="ctSet('${id}',${i},'name',this.value)" onchange="ctMatch('${id}',${i},'name')"></div></td>
-      <td><input value="${esc(c.cas)}" placeholder="없으면 비움" oninput="ctSet('${id}',${i},'cas',this.value)" onchange="ctMatch('${id}',${i},'cas')"></td>
+      <td><input id="${id}_cas${i}" value="${esc(c.cas)}" placeholder="없으면 비움" oninput="ctSet('${id}',${i},'cas',this.value)" onchange="ctMatch('${id}',${i},'cas')"></td>
       <td><input value="${c.rest ? '나머지' : esc(c.pct)}" placeholder="% 또는 나머지" oninput="ctSet('${id}',${i},'pct',this.value)" style="text-align:right"></td>
       <td><input id="${id}_ex${i}" value="${esc(keExisting(c.cas) ? '' : c.면제번호 || '')}" placeholder="${keExisting(c.cas) ? '기존물질 — 필요 없음' : '있으면'}" ${keExisting(c.cas) ? 'disabled title="기존화학물질 목록에 있는 물질이라 면제번호가 필요 없습니다(참고, NCIS에서 확인)."' : ''} oninput="ctSet('${id}',${i},'면제번호',this.value)"></td>
       <td id="${id}_st${i}" class="ctst">${ctStatus(id, i)}</td>
@@ -1061,8 +1061,12 @@ window.ctMatch = (id, i, from) => {
   }
   const ex = sampleExFor(c.name, c.cas);
   if ((!c.면제번호 || c.autoEx) && !keExisting(c.cas)) { const no = ex && ex.no ? ex.no : ''; c.면제번호 = no; c.autoEx = no; }
-  if (was.cas !== c.cas || was.ex !== c.면제번호 || was.warn !== c.warn) { ctDraw(id); if (CT[id].onChange) CT[id].onChange(); }
-  else { const st = $(`${id}_st${i}`); if (st) st.innerHTML = ctStatus(id, i); ctKeAll(id); }
+  // 다시 그리지 않고 그 행만 고침(입력 중인 다른 칸의 포커스가 사라지지 않게)
+  const ce = $(`${id}_cas${i}`); if (ce && ce.value !== (c.cas || '')) ce.value = c.cas || '';
+  const ee = $(`${id}_ex${i}`); if (ee && document.activeElement !== ee && ee.value !== (c.면제번호 || '')) ee.value = c.면제번호 || '';
+  const st = $(`${id}_st${i}`); if (st) st.innerHTML = ctStatus(id, i);
+  ctExLock(id, i); ctKeAll(id); ctSum(id);
+  if (((was.cas || '') !== (c.cas || '') || (was.ex || '') !== (c.면제번호 || '')) && CT[id].onChange) CT[id].onChange();
 };
 window.ctAdd = id => { CT[id].list.push({ name: '', cas: '', pct: '' }); ctDraw(id); };
 window.ctDel = (id, i) => { CT[id].list.splice(i, 1); if (!CT[id].list.length) CT[id].list.push({ name: '', cas: '', pct: '' }); ctDraw(id); if (CT[id].onChange) CT[id].onChange(); };
@@ -1234,7 +1238,8 @@ async function msdsPreview() {
     <div>운송(14번)</div><div>${C.s14.un === '해당없음' ? '해당없음' : `UN ${esc(C.s14.un)} · ${esc(C.s14.name)} · ${esc(C.s14.cls)}급 · 용기등급 ${esc(C.s14.pg)}`}</div>
     <div>위험물(15번)</div><div>${esc(C.s15.위험물)}</div>
     <div>개정</div><div>${M.개정차수 ? `${M.개정차수}차 개정 ${esc(M.작성일)} (최초 ${esc(M.최초작성일)})` : `최초 작성 ${esc(M.최초작성일)}`}${S.msdsRev ? ` <span class="b wait" title="받거나 저장하면 기록됩니다">개정 예정</span> <button class="sm" onclick="msdsRevCancel()">개정 취소</button>` : ''}</div></div>` +
-    (w.length ? `<div class="wl" style="margin-top:12px">${w.map(x => `<div>${esc(x)}</div>`).join('')}</div>` : '');
+    (w.length ? `<div class="wl" style="margin-top:12px">${w.map(x => `<div>${esc(x)}</div>`).join('')}</div>` : '') +
+    ((C.checks || []).length && S.pw ? `<div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap">${C.checks.map(x => { const i = (CT.m_comp ? CT.m_comp.list : []).findIndex(c => (x.cas && (c.cas || '').trim() === x.cas) || (c.name || '').trim() === x.name); return i < 0 ? '' : `<button class="sm" onclick="dictOpen(null,'m_comp',${i})">${esc(x.name)} 15번 고치기</button>`; }).join('')}</div>` : '');
   msdsBtns();
 }
 window.msdsPreview = msdsPreview;
@@ -1244,6 +1249,7 @@ window.makeMsds = async fmtK => {
   if (!M.성분.length) { flash('m_msg', '성분을 한 줄 이상 넣으세요.', false); return; }
   if (CT.m_comp.list.some(c => c.unknown)) { flash('m_msg', '빨간 줄(못 읽은 성분)을 먼저 고치세요.', false); return; }
   if (!ctSum('m_comp')) { flash('m_msg', '함량 합계가 100%가 아닙니다.', false); return; }
+  { const ck = Docs.msdsContent(M, companyInfoFor(M.양식)).checks || []; if (ck.length && !confirm(`15번 법적 규제에 "확인 필요"가 남아 있습니다.\n${ck.map(x => `· ${x.name}: ${x.laws.join('·')}`).join('\n')}\n\n오른쪽 미리보기의 [15번 고치기]로 성분 사전에 넣으면 MSDS에 바로 반영됩니다. 그대로 받을까요?`)) return; }
   const ci = companyInfoFor(M.양식); flash('m_msg', fmtK === 'orig' ? '만드는 중…' : 'PDF로 바꾸는 중… (몇 초 걸려요)');
   try {
     const { blob } = await Docs.buildMsdsXlsx(M, ci);
@@ -1330,7 +1336,9 @@ window.dictOpen = (id, ctId, rowI) => {
   Docs.setDict(rows('성분사전'));
   let r = id ? rows('성분사전').find(x => x.id === id) : null, d = {};
   if (r) { try { d = JSON.parse(r['자료'] || '{}'); } catch (e) {} }
-  else if (ctId != null) { const c = CT[ctId].list[rowI]; r = { 이름: c.name, CAS: c.cas }; }
+  else if (ctId != null) { const c = CT[ctId].list[rowI], b = Docs.compData(c);
+    if (b) { r = { 이름: b.name, 국문명: b.ko, 이명: b.syn, CAS: b.cas || c.cas, 출처: b.src || '' }; d = JSON.parse(JSON.stringify(b)); ['name', 'ko', 'syn', 'cas', 'src', 'key'].forEach(k => delete d[k]); }
+    else r = { 이름: c.name, CAS: c.cas }; }
   else if (S.dictCopy) { const b = [...Docs.BASE_COMPS, ...Docs.SOLV_ORDER.map(k => Docs.SOLV[k])].find(x => x.cas === S.dictCopy); r = { 이름: b.name, 국문명: b.ko, 이명: b.syn, CAS: b.cas, 출처: b.src || (b.key ? '용매 (공급사 MSDS·EU CLP)' : '') }; d = JSON.parse(JSON.stringify(b)); ['name', 'ko', 'syn', 'cas', 'src', 'key'].forEach(k => delete d[k]); S.dictCopy = null; }
   r = r || {}; S.dictCtx = { id: r.id || null, ctId, rowI, base: d }; const k = d.cls || {}, L = d.law || {};
   const sel = (nm, opts, v) => `<select id="dc_${nm}">${opts.map(([val, lab]) => `<option value="${val}" ${String(v ?? '') === String(val) ? 'selected' : ''}>${lab}</option>`).join('')}</select>`;

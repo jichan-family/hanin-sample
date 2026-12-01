@@ -94,17 +94,17 @@ SOLV.DMSO = { ko: '디메틸 설폭사이드', name: 'Dimethyl sulfoxide', syn: 
 const SOLV_ORDER = ['EA', 'MEK', 'ACT', 'TOL', 'HEX', 'THF', 'MC', 'PGMEA', 'PGME', 'DMSO'];
 SOLV_ORDER.forEach(k => { SOLV[k].liquid = true; SOLV[k].key = k; });
 // 성분 사전 기본값 (설정 → 성분 사전에서 고치거나 더할 수 있음). cls: ate(경구 mg/kg)·ateDerm·skin(1|2)·eye(1|2)·sens·acute(M)·chronic(1|2|3)·chronicM·ox
-const BASE_COMPS = [
+const BASE_COMPS = [ // law(15번): 안전보건공단 MSDS 법규정보·한국환경공단 화학물질정보 조회 결과(2026-12-01). 목록에 없는 물질은 해당없음
   { name: 'Silver nitrate', ko: '질산은', syn: 'AgNO3', cas: '7761-88-8', liquid: false, cls: { ate: 1173, skin: 1, eye: 1, acute: 1000, chronic: 1, chronicM: 100, ox: true }, ld50: '1,173 mg/kg (쥐)', twa: 'TWA 0.01 mg/m³ (은으로서, 가용성 화합물)', un: '1493', unName: 'SILVER NITRATE', unClass: '5.1', pg: 'II',
-    law: { 산안법: '확인 필요', 화관법: '확인 필요', 화평법: '기존화학물질' }, note: '산화성 고체 구분2(H272) — 혼합물은 시험으로 판정. EU에서 생식독성 1B 분류 논의 중', src: 'EU CLP 조화분류(Annex VI 047-001-00-2), HSE GB CLP 기술보고서' },
+    law: { 산안법: '작업환경측정대상물질(측정주기 6개월), 관리대상유해물질, 노출기준설정물질', 화관법: '인체급성유해성물질, 생태유해성물질', 화평법: '기존화학물질' }, note: '산화성 고체 구분2(H272) — 혼합물은 시험으로 판정. EU에서 생식독성 1B 분류 논의 중', src: 'EU CLP 조화분류(Annex VI 047-001-00-2), HSE GB CLP 기술보고서' },
   { name: 'Lithium chloride', ko: '염화리튬', syn: 'LiCl', cas: '7447-41-8', liquid: false, cls: { ate: 526, skin: 2, eye: 2 }, ld50: '526 - 840 mg/kg (쥐)', twa: '해당없음',
-    law: { 산안법: '확인 필요', 화관법: '확인 필요', 화평법: '기존화학물질' }, src: 'Sigma-Aldrich·Avantor SDS, NITE GHS 분류' },
+    law: { 산안법: '해당없음', 화관법: '해당없음', 화평법: '기존화학물질' }, src: 'Sigma-Aldrich·Avantor SDS, NITE GHS 분류' },
   { name: 'Lithium bromide', ko: '브롬화리튬', syn: 'LiBr', cas: '7550-35-8', liquid: false, cls: { ate: 500, skin: 2, eye: 2, sens: true }, ld50: '자료없음 (급성독성 구분4)', twa: '해당없음',
-    law: { 산안법: '확인 필요', 화관법: '확인 필요', 화평법: '기존화학물질' }, src: 'Merck SDS (H302, H315, H317, H319)' },
+    law: { 산안법: '해당없음', 화관법: '해당없음', 화평법: '기존화학물질' }, src: 'Merck SDS (H302, H315, H317, H319)' },
   { name: 'Copper(II) chloride', ko: '염화구리(II)', syn: 'Cupric chloride, CuCl2', cas: '7447-39-4', liquid: false, cls: { ate: 500, ateDerm: 1100, skin: 2, eye: 1, acute: 1, chronic: 1, chronicM: 1 }, ld50: '자료없음 (급성독성 구분4, 경구·경피)', twa: 'TWA 1 mg/m³ (구리 분진·미스트로서)',
-    law: { 산안법: '확인 필요', 화관법: '확인 필요', 화평법: '기존화학물질' }, src: 'Merck SDS (H302+H312, H315, H318, H410)' },
+    law: { 산안법: '관리대상유해물질', 화관법: '해당없음', 화평법: '기존화학물질' }, src: 'Merck SDS (H302+H312, H315, H318, H410)' },
   { name: 'Tetrabutylammonium tribromide', ko: '테트라부틸암모늄 트라이브로마이드', syn: 'TBABr3, TBATB', cas: '38932-80-8', liquid: false, cls: { skin: 1, eye: 1 }, ld50: '자료없음', twa: '해당없음', un: '1759', unName: 'CORROSIVE SOLID, N.O.S.', unClass: '8', pg: 'III',
-    law: { 산안법: '확인 필요', 화관법: '확인 필요', 화평법: '확인 필요(국내 신고면제 진행 물질)' }, src: 'TCI SDS (H314, UN1759 8급 III)' },
+    law: { 산안법: '해당없음', 화관법: '해당없음', 화평법: '신규화학물질(기존화학물질 목록 미등재)' }, src: 'TCI SDS (H314, UN1759 8급 III)' },
   { name: 'Poly(vinyl alcohol)', ko: '폴리비닐알코올', syn: 'PVA', cas: '9002-89-5', liquid: false, cls: {}, ld50: '> 5,000 mg/kg (쥐)', twa: '해당없음',
     law: { 산안법: '해당없음', 화관법: '해당없음', 화평법: '기존화학물질' }, src: '공급사 SDS (분류 해당없음)' },
 ];
@@ -310,17 +310,22 @@ function msdsContent(inp, company) {
   t14.marine = envHaz ? '해당' : '해당없음';
   out.s14 = t14;
   // 15. 법적 규제 (성분별)
-  const hazmat = !flam ? '해당없음' : (() => { const fp = C.flash; const cls = fp < 21 ? '제1석유류' : fp < 70 ? '제2석유류' : '제3석유류'; const ws = solv.filter(c => c.s.fp != null).every(c => c.s.waterSol); return `제4류 인화성 액체, ${cls}, ${ws ? '수용성' : '비수용성'} 액체`; })();
+  // 인화성 분류가 안 돼도 인화점 70~200℃ 액체(예: DMSO 87℃)가 주성분이면 위험물안전관리법 제4류 제3석유류일 수 있음(혼합물 인화점으로 판정)
+  const hi = solv.filter(c => c.s.fp != null && c.s.fp >= 70 && c.s.fp < 200), hiPct = hi.reduce((a, c) => a + (+c.pct || 0), 0);
+  if (!flam && hi.length && hiPct >= 50) C.flags.push(`15번 위험물: ${hi.map(c => c.s.name).join(', ')}(인화점 ${hi.map(c => c.s.fp + '℃').join(', ')})이 ${+hiPct.toFixed(2)}% — 제4류 제3석유류일 수 있어 그렇게 적음. 혼합물 인화점으로 확인`);
+  const hazmat = !flam ? (hi.length && hiPct >= 50 ? `제4류 인화성 액체, 제3석유류, ${hi.every(c => c.s.waterSol) ? '수용성' : '비수용성'} 액체에 해당할 수 있음(혼합물 인화점으로 확인)` : '해당없음') : (() => { const fp = C.flash; const cls = fp < 21 ? '제1석유류' : fp < 70 ? '제2석유류' : '제3석유류'; const ws = solv.filter(c => c.s.fp != null).every(c => c.s.waterSol); return `제4류 인화성 액체, ${cls}, ${ws ? '수용성' : '비수용성'} 액체`; })();
   const lawOf = (c, k) => { const L = c.s && c.s.law; if (L && L[k]) return L[k]; if (c.s && c.s.key && SOLV[c.s.key]) return k === '산안법' ? LAW_SOLV : k === '화평법' ? '기존화학물질' : '해당없음'; return '확인 필요'; };
   const 화평 = c => c.면제번호 ? `등록·신고 면제확인 완료(${c.면제번호})` : c.s ? lawOf(c, '화평법') : (c.cas ? '확인 필요' : '신규화학물질');
   const per = (f, skipNone) => comps.map(c => { const v = f(c); return skipNone && (v === '해당없음') ? '' : `${short(c)}${c.cas ? `(CAS No. ${c.cas})` : ''} : ${v}`; }).filter(Boolean).join('\n');
   out.s15 = {
-    산안법: per(c => c.s ? lawOf(c, '산안법') : '해당없음', true) || '해당없음',
-    화관법: per(c => c.s ? lawOf(c, '화관법') : '해당없음', true) || '해당없음',
+    산안법: per(c => c.s ? lawOf(c, '산안법') : c.cas ? '확인 필요' : '해당없음') || '해당없음', // 모든 성분을 한 줄씩(해당없음도 적어 확인했음을 보임)
+    화관법: per(c => c.s ? lawOf(c, '화관법') : c.cas ? '확인 필요' : '해당없음') || '해당없음', // 모든 성분을 한 줄씩(해당없음도 적어 확인했음을 보임)
     화평법: per(화평) || '해당없음',
     위험물: hazmat, 폐기물: liquid ? '지정폐기물(폐유기용제)에 해당할 수 있음' : '해당없음', 기타: '해당없음',
   };
-  if ([out.s15.산안법, out.s15.화관법, out.s15.화평법].some(t => /확인 필요/.test(t))) C.flags.push('15번 법적 규제에 "확인 필요" 성분이 있음 — 화학물질정보시스템(NCIS)·안전보건공단에서 확인');
+  const chk = comps.map(c => ({ c, k: ['산안법', '화관법'].filter(k => c.s ? /확인 필요/.test(lawOf(c, k)) : !!c.cas).concat(/확인 필요/.test(화평(c)) ? ['화평법'] : []) })).filter(x => x.k.length);
+  out.checks = chk.map(x => ({ name: short(x.c), cas: x.c.cas || '', laws: x.k }));
+  if (chk.length) C.flags.push('15번 법적 규제 "확인 필요": ' + chk.map(x => `${short(x.c)}(${x.k.join('·')})`).join(', ') + ' — 안전보건공단 화학물질정보에서 확인해 [설정 → 성분 사전]에 넣으세요');
   const srcs = [...new Set(withData.filter(c => c.s.src).map(c => `${short(c)}: ${c.s.src}`))];
   out.s16 = { 출처: '- 산업안전보건법 제110조 및 고용노동부고시(화학물질의 분류·표시 및 물질안전보건자료에 관한 기준)에 근거하여 작성함.\n- 용매 정보: 공급사 MSDS 및 안전보건공단 화학물질정보' + (srcs.length ? '\n' + srcs.map(x => '- ' + x).join('\n') : ''), 최초: inp.최초작성일 || inp.작성일, 개정: inp.개정차수 || 0, 최종: inp.개정차수 > 0 ? inp.작성일 : '-',
     기타: '위험·유해성 평가가 충분하지 않으므로 반드시 주의하여 취급할 것. 여기에 기재된 내용은 현재 입수한 정보에 근거한 것이며 법령 개정 및 새로운 지식에 따라 개정될 수 있음.' };
