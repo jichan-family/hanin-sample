@@ -81,3 +81,10 @@
 - CAS 확인: 서버 casCheck({cas,smiles}) (PubChem 분자식·구조 CAS 목록, 캐시 'cc1:'). 샘플 폼 #f_casChk: CAS 형식/검증숫자/확인됨/구조 다름/미확인.
 - 면제 기간: exWarnFor(성분) — 만료면 MSDS 받기 확인·미리보기 빨강, 60일 안이면 경고. 출고 저장(만료만 있고 유효·대기 없음)·자진확인서도 확인 창.
 - 데이터(12-07): 샘플 용도 96건 끝에 ' 연구개발용' 붙임, 오타 27건 수정. 용도 칸에 성상·날짜 등이 든 10건(한인-40~43, 케미웍스-4·5·7, 한인-168·169, 제이와이트리켐-73)은 그대로.
+
+## v0.6.7 (2026-12-07) 출고 기록이 성분의 기준
+- 출고.제출형태 JSON: {t:'neat'} 단일물질 | {t:'mix', c:[성분(ctRaw, 주성분 main:true)]}. 예전 {t:'sol',p,s}는 formComps가 읽을 때 성분으로 바꿈(서버 스키마 변경 없음). 함량 = 주성분 %.
+- app: mainComp(s,inst)·formComps(f,s,inst)·formOfComps(L)·shipForm(x,s)·formLabel. 출고 기록 창 '출고 형태'(s_형태) + 성분표 s_comp. 출고 목록에 성분 배지·[서류](shipDocs).
+- [제출 서류] 탭: '출고 기록' 선택(sd_ship, 기본 최근) → 그 출고의 출고사·고객사·성분. 성분표 sd_comp. 성분을 바꾸고 MSDS/자진확인서를 만들면 그 출고 기록에도 저장(sdSyncShip). 기록하기는 고른 출고에 제출일을, '새 출고'면 새 기록.
+- MSDS: msdsFromSample(s, ship, link) 성분 = 출고 성분(mix면 저장된 MSDS 성분보다 우선). msdsCtx.shipId가 있으면 msdsRecord 끝에서 바뀐 성분을 출고 기록에 저장(사용자 결정 '가').
+- 자진확인서: Docs.selfParts(comps, 수량) → 신규(면제번호 있거나 기존 아님)·기존(KE/기존화학물질/용매)·③(환경공단 cls·사전 화관법 → 인체급성/만성/생태/사고대비/제한·금지/허가). Docs.buildSelfCheck(v, stamp, parts)가 fillDocx pre 훅에서 selfTables로 표 줄 채움·추가(신규 최소 3줄, 기존 최소 2줄), 있음/없음 ■□만 바꿈. 양식 문구는 그대로.
