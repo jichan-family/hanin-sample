@@ -68,3 +68,16 @@
 ## v0.6.5 (2026-12-01)
 - 15번 산안법 자동 채움: Code.gs koshaSa_(안전보건공단 MSDS 오픈API, 같은 DATA_GO_KR_KEY) — chemlist?searchCnd=1(CAS)&searchWrd → chemId → chemdetail15의 msdsItemCode O02(산업안전보건법에 의한 규제) itemDetail('|' 구분)을 ', '로. keLookup 결과에 sa로 붙임(캐시키 'ke3:'). KOSHA에 없는 CAS는 '' → '확인 필요'.
 - docs.js keLaw(cas,'산안법') = r.sa. 우선순위: 성분 사전 확정값 → 공단 조회 → 용매 기본값 → '확인 필요'.
+
+## v0.6.6 (2026-12-07)
+- 파일명: 고객사 서류는 docFile(제품명, 서류명) = '제품명_서류명' (MSDS·자진확인서·CAS미부여확인서·단량체정보·물질식별정보). 연구개발용 확인서는 그대로.
+- MSDS 작성: 작성 이력 → 상단 탭(setMsdsTab, #m_pane_write/#m_pane_hist). 성분표 아래 '+ 성분 추가' / '자주 쓰는 용매'(.schip) / '조성 한 번에 입력'(#<id>_pq, pasteGo; 한 줄이면 바로 표, 여러 줄이면 #<id>_pres에 제품별 목록). 팝업 pasteBox는 남아 있으나 쓰지 않음.
+- 조성 입력 매칭 compLookup: 성분 사전 → 샘플 목록(sampleExFor) → CAS 번호. 못 찾으면 unknown → 표에서 [신규물질로 쓰기](ctNewOk).
+- 자료 칸: '자료 없음 +' / '자료 있음' 배지가 버튼(dictOpen). 15번 버튼 '○○ 법적 규제 입력'. short(): 긴 이름은 syn → (단일 성분이면) 제품명 → 앞 37자…('용질' 없앰).
+- 15번: 서버 keLookup에 saNf(안전보건공단 자료 없음, 캐시키 'ke4:'). docs keLaw(cas,k,name): KE·분류 없음 + saNf면 산안법 '해당없음', 단 hasMetal(name)이면 ''(확인 필요). 화관법도 KE 없음+금속이면 ''.
+- 2번: 자료 없는 성분 때문에 분류가 없으면(out.noData) '분류되지 않음/MSDS 대상 아님' 문장 대신 분류·신호어·그림문자·P문구 '자료없음'. unclassified = 분류 없음 && 모든 성분 자료 있음.
+- 미리보기: '받기 전에 채울 것'(.needl) — 제품명·성분·합계·못 찾은 성분·출고사 회사명/주소/전화·만료 면제번호. 자료없음 경고.
+- 성상 나누기 splitLook(COLOR_RE): 샘플 성상 '흰색 파우더' → MSDS 성상 '파우더', 색상 '흰색'.
+- CAS 확인: 서버 casCheck({cas,smiles}) (PubChem 분자식·구조 CAS 목록, 캐시 'cc1:'). 샘플 폼 #f_casChk: CAS 형식/검증숫자/확인됨/구조 다름/미확인.
+- 면제 기간: exWarnFor(성분) — 만료면 MSDS 받기 확인·미리보기 빨강, 60일 안이면 경고. 출고 저장(만료만 있고 유효·대기 없음)·자진확인서도 확인 창.
+- 데이터(12-07): 샘플 용도 96건 끝에 ' 연구개발용' 붙임, 오타 27건 수정. 용도 칸에 성상·날짜 등이 든 10건(한인-40~43, 케미웍스-4·5·7, 한인-168·169, 제이와이트리켐-73)은 그대로.
