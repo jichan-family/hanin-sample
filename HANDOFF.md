@@ -1,5 +1,15 @@
 # 새 대화에서 이어가기 (Claude용 메모)
 
+## ★ 지금 상태 (먼저 읽기 — 2026-12-08 갱신)
+- 앱 최신 버전: **v0.7.0** (배포·적용 완료). 버전별 내용은 아래 '## v0.x.x' 절과 설계 문서 '수정 이력'.
+- **할 일의 기준은 설계 문서 '수정 대기' 목록 하나뿐.** 이 파일 아래쪽 옛 절(v0.5.x 등)에 적힌 '나중에 할 것'·'등록 대기'는 지난 기록이라 다시 하지 않는다. 끝낸 일은 수정 대기에서 지우고 수정 이력으로 옮긴다.
+- 끝난 일(다시 하지 말 것): 제이와이트리켐 출고 샘플 7건 등록(12-08, 제이와이트리켐-98~103·-90 출고 3건), 한인-220 용도 수정, DW-SAM-18-1·18-2·22 등록(한인-224~226), 샘플 용도 '~ 연구개발용' 일괄 정리·오타 수정(12-07).
+- 앱 데이터 읽기·쓰기는 **내장 브라우저 + 화면 통로(callback)** 로 한다. CLAUDE_CODE(아래 'Claude 입력 통로')는 필요 없음:
+  내장 브라우저로 앱 주소를 연 뒤 javascript_tool에서
+  `fetch(base+'/callback?nocache_id='+Date.now(), {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded;charset=utf-8','X-Same-Domain':'1'}, body:'request='+encodeURIComponent(JSON.stringify([함수명, JSON.stringify(인자배열), null,[0],null,null,1,0]))})`
+  (base = 앱 주소에서 /exec 뺀 것). 응답은 `)]}'` 떼고 JSON.parse → [0][1][1]을 다시 JSON.parse. 쓰는 함수: getAll(pw), saveRow(pw, 표, 행), saveShipment(행), runBatchUi(pw, ops, apply), checkUpdate(pw), applyUpdate(pw), keLookup([CAS]), casCheck({cas,smiles}). 편집 비밀번호는 사용자에게 받는다.
+- 저장은 수정일 검사가 있음(v0.6.9): getAll로 받은 최신 행을 고쳐서 보낼 것(오래된 행이면 STALE 오류).
+
 ## 일하는 규칙 (사용자 요청)
 - **수정안은 누적이 기본.** 버그 제보든 수정 요청이든 바로 코드를 고치지 말고 설계서 "수정 대기"에만 쌓는다. 사용자가 "적용"(수정 진행)이라고 할 때만 코드 수정·배포.
 - 큰 화면 변경은 적용 때 시험 화면(mock) 스크린샷으로 보여 준다.
