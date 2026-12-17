@@ -117,6 +117,27 @@ function compData(c) {
   const cas = normCas(c.cas); if (!cas) return null;
   return DICT.find(x => normCas(x.cas) === cas) || SOLV_ORDER.map(k => SOLV[k]).find(x => x.cas === cas) || BASE_COMPS.find(x => x.cas === cas) || null;
 }
+// 서버 keLookup 결과 {CAS: {ke, cls:[{n, cont}], sa}} — 한국환경공단(화관법·화평법) + 안전보건공단 MSDS(산안법)로 15번 자동 채움
+let KE = {};
+function setKe(m) { KE = m || {}; }
+// 금속이 든 화합물·염: '○○ 및 그 화합물' 같은 묶음 규제에 걸릴 수 있어 목록에 없다고 해당없음으로 단정하지 않음
+const METAL_EN = /\b(lithium|sodium|potassium|rubidium|cesium|caesium|beryllium|magnesium|calcium|strontium|barium|aluminum|aluminium|gallium|indium|thallium|tin|lead|antimony|bismuth|arsenic|selenium|tellurium|titanium|zirconium|hafnium|vanadium|niobium|tantalum|chromium|molybdenum|tungsten|manganese|iron|cobalt|nickel|copper|silver|gold|zinc|cadmium|mercury|platinum|palladium|rhodium|ruthenium|iridium|osmium|cerium|lanthanum|neodymium|europium|yttrium|scandium|germanium|uranium|thorium|cupric|cuprous|ferric|ferrous|stannous|stannic|mercuric|plumbous)/i;
+const METAL_KO = /(리튬|나트륨|소듐|칼륨|포타슘|베릴륨|마그네슘|칼슘|스트론튬|바륨|알루미늄|갈륨|인듐|탈륨|주석|안티몬|비스무트|비소|셀레늄|텔루륨|티타늄|지르코늄|바나듐|크롬|몰리브덴|텅스텐|망간|코발트|니켈|구리|아연|카드뮴|수은|백금|팔라듐|로듐|루테늄|이리듐|세륨|란타넘|게르마늄|우라늄)/;
+const METAL_SYM = /(?:^|[^A-Za-z])(Li|Na|K|Rb|Cs|Be|Mg|Ca|Sr|Ba|Al|Ga|In|Tl|Sn|Pb|Sb|Bi|As|Se|Te|Ti|Zr|Hf|V|Nb|Ta|Cr|Mo|W|Mn|Fe|Co|Ni|Cu|Ag|Au|Zn|Cd|Hg|Pt|Pd|Rh|Ru|Ir|Os|Ce|La|Nd|Eu|Y|Sc|Ge|U|Th)(?=[A-Z0-9(\[]|$)/;
+const hasMetal = n => { n = String(n || ''); return METAL_EN.test(n) || METAL_KO.test(n) || METAL_SYM.test(n); };
+function keLaw(cas, k, name) {
+  const r = KE[(cas || '').trim()]; if (!r || typeof r !== 'object' || r.err || !Array.isArray(r.cls)) return '';
+  // 두 공단 모두에 없는 CAS(신규화학물질): 규제 목록에 오를 수 없으므로 해당없음 — 금속 화합물·염만 예외
+  const nf = !r.ke && !r.cls.length && r.saNf;
+  if (k === '화관법') { if (!r.ke && !r.cls.length && hasMetal(name)) return ''; const m = {};
+    r.cls.filter(x => /인체등유해성|유독|허가|제한|금지|사고대비/.test(x.n)).forEach(x => {
+      const n = x.n.replace(/\s*세분류$/, ''), cont = x.cont || ''; if (!(n in m) || cont.length > m[n].length) m[n] = cont; });
+    const ks = Object.keys(m); if (ks.length > 1 && ks.includes('인체등유해성물질') && m['인체등유해성물질'] === '') delete m['인체등유해성물질'];
+    return Object.keys(m).length ? Object.keys(m).map(n => n + (m[n] ? `(${m[n]})` : '')).join(', ') : '해당없음'; }
+  if (k === '산안법') return r.sa || (nf && !hasMetal(name) ? '해당없음' : '');
+  if (k === '화평법') return (r.ke || r.cls.some(x => /기존화학물질/.test(x.n))) ? '기존화학물질' : '신규화학물질(기존화학물질 목록 미등재)';
+  return '';
+}
 function findComp(q) { // 이름·약어·CAS로 (정확히 같은 것만)
   const t = String(q || '').trim().toLowerCase(); if (!t) return null;
   const all = [...DICT, ...SOLV_ORDER.map(k => SOLV[k]), ...BASE_COMPS];
@@ -209,18 +230,20 @@ function msdsContent(inp, company) {
   const liquid = solv.length > 0, flam = C.flamCat > 0;
   const nodata = comps.filter(c => !c.s), withData = comps.filter(c => c.s);
   const nm = c => c.s ? c.s.name : (c.name || '(이름 없음)');
-  const short = c => { const n = nm(c); return n.length > 40 ? (c.s ? c.s.syn || '성분' : '용질') : n; };
+  const short = c => { const n = nm(c); if (n.length <= 40) return n; if (c.s && c.s.syn) return c.s.syn.split(',')[0].trim(); return comps.length === 1 && inp.제품명 ? inp.제품명 : n.slice(0, 37) + '…'; };
   const lines = a => a.filter(Boolean).map(x => '- ' + x).join('\n');
   const perComp = f => withData.map(c => { const v = f(c.s); return v ? `[${short(c)}] ${v}` : ''; }).filter(Boolean);
   const has = h => C.h.includes(h), corr = has('H314');
   const out = {};
   out.s1 = { 제품명: inp.제품명, 권고용도: inp.용도 || '연구개발용', 사용제한: '권고 용도 외 사용 금지', 회사명: company.회사명, 주소: company.주소, 긴급전화: company.전화 };
   const ndTxt = nodata.length ? '\n※ ' + nodata.map(c => `${short(c)}(${c.종류 || (c.cas ? 'CAS ' + c.cas : '신규 물질')})`).join(', ') + '은(는) 유해성 자료 없음' : '';
+  const noData = !C.cls.length && nodata.length > 0; // 분류가 없는 이유가 '자료 없음'(시험 안 함)
+  out.noData = noData; out.nodataNames = nodata.map(short);
   out.s2 = {
-    분류: C.cls.length ? C.cls.map(x => '- ' + x).join('\n') + ndTxt : '자료없음',
-    그림문자: C.pic, 신호어: C.signal || '해당없음',
+    분류: C.cls.length ? C.cls.map(x => '- ' + x).join('\n') + ndTxt : noData ? `자료없음 (${nodata.map(short).join(', ')}: 유해성 시험 자료가 없어 분류하지 못함)` : '자료없음',
+    그림문자: C.pic, 신호어: C.signal || (noData ? '자료없음' : '해당없음'),
     H: C.h.length ? C.h.map(h => `- ${h} ${H[h]}`).join('\n') : '자료없음',
-    P: Object.fromEntries(Object.entries(C.p).map(([k, v]) => [k, v.length ? v.map(p => `- ${p} ${P[p]}`).join('\n') : '해당없음'])),
+    P: Object.fromEntries(Object.entries(C.p).map(([k, v]) => [k, v.length ? v.map(p => `- ${p} ${P[p]}`).join('\n') : noData ? '자료없음' : '해당없음'])),
     기타: lines([C.cls.length ? '' : '유해성 자료가 충분하지 않으므로 주의하여 취급할 것', ...withData.filter(c => c.s.note).map(c => `${short(c)}: ${c.s.note}`)]) || '자료없음',
   };
   out.s3 = comps.map(c => [nm(c), c.s ? (c.s.syn || '-') : '-', c.cas || (c.s && c.s.cas) || '-', c.pct != null ? String(c.pct) : '']);
@@ -314,20 +337,22 @@ function msdsContent(inp, company) {
   const hi = solv.filter(c => c.s.fp != null && c.s.fp >= 70 && c.s.fp < 200), hiPct = hi.reduce((a, c) => a + (+c.pct || 0), 0);
   if (!flam && hi.length && hiPct >= 50) C.flags.push(`15번 위험물: ${hi.map(c => c.s.name).join(', ')}(인화점 ${hi.map(c => c.s.fp + '℃').join(', ')})이 ${+hiPct.toFixed(2)}% — 제4류 제3석유류일 수 있어 그렇게 적음. 혼합물 인화점으로 확인`);
   const hazmat = !flam ? (hi.length && hiPct >= 50 ? `제4류 인화성 액체, 제3석유류, ${hi.every(c => c.s.waterSol) ? '수용성' : '비수용성'} 액체에 해당할 수 있음(혼합물 인화점으로 확인)` : '해당없음') : (() => { const fp = C.flash; const cls = fp < 21 ? '제1석유류' : fp < 70 ? '제2석유류' : '제3석유류'; const ws = solv.filter(c => c.s.fp != null).every(c => c.s.waterSol); return `제4류 인화성 액체, ${cls}, ${ws ? '수용성' : '비수용성'} 액체`; })();
-  const lawOf = (c, k) => { const L = c.s && c.s.law; if (L && L[k]) return L[k]; if (c.s && c.s.key && SOLV[c.s.key]) return k === '산안법' ? LAW_SOLV : k === '화평법' ? '기존화학물질' : '해당없음'; return '확인 필요'; };
-  const 화평 = c => c.면제번호 ? `등록·신고 면제확인 완료(${c.면제번호})` : c.s ? lawOf(c, '화평법') : (c.cas ? '확인 필요' : '신규화학물질');
+  const casOf = c => c.cas || (c.s && c.s.cas) || '';
+  const lawOf = (c, k) => { const L = c.s && c.s.law; if (L && L[k] && !/확인 필요/.test(L[k])) return L[k];
+    { const v = keLaw(casOf(c), k, c.name || (c.s && c.s.name)); if (v) return v; } if (L && L[k]) return L[k]; if (c.s && c.s.key && SOLV[c.s.key]) return k === '산안법' ? LAW_SOLV : k === '화평법' ? '기존화학물질' : '해당없음'; return '확인 필요'; };
+  const 화평 = c => c.면제번호 ? `등록·신고 면제확인 완료(${c.면제번호})` : c.s ? lawOf(c, '화평법') : (c.cas ? keLaw(c.cas, '화평법', c.name) || '확인 필요' : '신규화학물질');
   const per = (f, skipNone) => comps.map(c => { const v = f(c); return skipNone && (v === '해당없음') ? '' : `${short(c)}${c.cas ? `(CAS No. ${c.cas})` : ''} : ${v}`; }).filter(Boolean).join('\n');
   out.s15 = {
-    산안법: per(c => c.s ? lawOf(c, '산안법') : c.cas ? '확인 필요' : '해당없음') || '해당없음', // 모든 성분을 한 줄씩(해당없음도 적어 확인했음을 보임)
-    화관법: per(c => c.s ? lawOf(c, '화관법') : c.cas ? '확인 필요' : '해당없음') || '해당없음', // 모든 성분을 한 줄씩(해당없음도 적어 확인했음을 보임)
+    산안법: per(c => c.s ? lawOf(c, '산안법') : c.cas ? keLaw(c.cas, '산안법', c.name) || '확인 필요' : '해당없음') || '해당없음', // 모든 성분을 한 줄씩(해당없음도 적어 확인했음을 보임)
+    화관법: per(c => c.s ? lawOf(c, '화관법') : c.cas ? keLaw(c.cas, '화관법', c.name) || '확인 필요' : '해당없음') || '해당없음', // 모든 성분을 한 줄씩(해당없음도 적어 확인했음을 보임)
     화평법: per(화평) || '해당없음',
     위험물: hazmat, 폐기물: liquid ? '지정폐기물(폐유기용제)에 해당할 수 있음' : '해당없음', 기타: '해당없음',
   };
-  const chk = comps.map(c => ({ c, k: ['산안법', '화관법'].filter(k => c.s ? /확인 필요/.test(lawOf(c, k)) : !!c.cas).concat(/확인 필요/.test(화평(c)) ? ['화평법'] : []) })).filter(x => x.k.length);
+  const chk = comps.map(c => ({ c, k: ['산안법', '화관법'].filter(k => c.s ? /확인 필요/.test(lawOf(c, k)) : !!c.cas && !keLaw(c.cas, k, c.name)).concat(/확인 필요/.test(화평(c)) ? ['화평법'] : []) })).filter(x => x.k.length);
   out.checks = chk.map(x => ({ name: short(x.c), cas: x.c.cas || '', laws: x.k }));
-  if (chk.length) C.flags.push('15번 법적 규제 "확인 필요": ' + chk.map(x => `${short(x.c)}(${x.k.join('·')})`).join(', ') + ' — 안전보건공단 화학물질정보에서 확인해 [설정 → 성분 사전]에 넣으세요');
+  if (chk.length) C.flags.push('15번 법적 규제 "확인 필요": ' + chk.map(x => `${short(x.c)}(${x.k.join('·')})`).join(', ') + ' — 안전보건공단·NCIS에서 확인해 아래 [법적 규제 입력]으로 넣으세요');
   const srcs = [...new Set(withData.filter(c => c.s.src).map(c => `${short(c)}: ${c.s.src}`))];
-  out.s16 = { 출처: '- 산업안전보건법 제110조 및 고용노동부고시(화학물질의 분류·표시 및 물질안전보건자료에 관한 기준)에 근거하여 작성함.\n- 용매 정보: 공급사 MSDS 및 안전보건공단 화학물질정보' + (srcs.length ? '\n' + srcs.map(x => '- ' + x).join('\n') : ''), 최초: inp.최초작성일 || inp.작성일, 개정: inp.개정차수 || 0, 최종: inp.개정차수 > 0 ? inp.작성일 : '-',
+  out.s16 = { 출처: '- 산업안전보건법 제110조 및 고용노동부고시(화학물질의 분류·표시 및 물질안전보건자료에 관한 기준)에 근거하여 작성함.' + (solv.length ? '\n- 용매 정보: 공급사 MSDS 및 안전보건공단 화학물질정보' : '') + (comps.some(c => c.cas && KE[c.cas.trim()] && typeof KE[c.cas.trim()] === 'object' && !KE[c.cas.trim()].err) ? '\n- 법적 규제 정보: 한국환경공단 화학물질정보, 안전보건공단 물질안전보건자료 조회' : '') + (srcs.length ? '\n' + srcs.map(x => '- ' + x).join('\n') : ''), 최초: inp.최초작성일 || inp.작성일, 개정: inp.개정차수 || 0, 최종: inp.개정차수 > 0 ? inp.작성일 : '-',
     기타: '위험·유해성 평가가 충분하지 않으므로 반드시 주의하여 취급할 것. 여기에 기재된 내용은 현재 입수한 정보에 근거한 것이며 법령 개정 및 새로운 지식에 따라 개정될 수 있음.' };
   out.flags = C.flags; out.C = C; out.comps = comps;
   return out;
@@ -345,7 +370,7 @@ const LBL_W = 22, VAL_W = 68; // 한인 MSDS: 항목 이름(C열)·값(E:G 병�
 function msdsBits(M) {
   const C = M.C, has = h => C.h.includes(h), comps = M.comps, nm = c => c.s ? c.s.name : (c.name || '(이름 없음)');
   const per = f => comps.map(c => `[${nm(c)}] : ${(c.s && f(c.s)) || '자료없음'}`).join('\n');
-  const unclassified = !C.cls.length;
+  const unclassified = !C.cls.length && comps.every(c => c.s); // 자료가 없어 분류 못 한 경우는 '분류되지 않음'이라 쓰지 않음
   const acute = C.h.filter(h => /^H3(00|01|02|10|11|12)$/.test(h)).map(h => H[h]).join(', ');
   return { has, per, nm, unclassified, acute,
     호흡기: has('H336') ? '졸음 또는 현기증을 일으킬 수 있음' : has('H335') ? '호흡기계 자극을 일으킬 수 있음' : '자료없음',
@@ -401,7 +426,7 @@ async function buildMsdsHanin(inp, company) {
     item(1, '예방조치 문구를 포함한 경고 표지 항목', '본 제품은 산업안전보건법 제104조에 따른 분류기준에 따라 분류되지 않으므로 동법 제110조 제1항에 따른 대상화학물질에 해당되지 않으며 물질안전보건자료 작성 및 경고표지 부착 대상이 아님.');
   } else {
     item(0, '유해성·위험성 분류', M.s2.분류); item(1, '예방조치 문구를 포함한 경고 표지 항목');
-    const pr = r; item(null, '그림문자', M.s2.그림문자.length ? ' ' : '해당없음');
+    const pr = r; item(null, '그림문자', M.s2.그림문자.length ? ' ' : M.noData ? '자료없음' : '해당없음');
     if (M.s2.그림문자.length) { ws.getRow(pr).height = 62; ws.getCell('E' + pr).value = '';
       M.s2.그림문자.forEach((g, i) => { const id = wb.addImage({ base64: 'data:image/png;base64,' + T.ghs[g], extension: 'png' }); ws.addImage(id, { tl: { nativeCol: 4, nativeColOff: (4 + i * 80) * 9525, nativeRow: pr - 1, nativeRowOff: 4 * 9525 }, ext: { width: 74, height: 74 }, editAs: 'oneCell' }); }); }
     item(null, '신호어', M.s2.신호어); item(null, '유해·위험 문구', M.s2.H);
@@ -496,7 +521,7 @@ async function buildMsdsLs(inp, company) {
   const sv = (n, text, min) => { const v = text === '' || text == null ? '자료없음' : text; set('B' + n, v); fit(n, v, W, min); };
   set('A4', inp.제품명);
   sv(8, M.s1.제품명); sv(10, M.s1.권고용도); sv(11, M.s1.사용제한); sv(13, M.s1.회사명); sv(14, M.s1.주소); sv(15, M.s1.긴급전화);
-  sv(18, M.s2.분류); set('B20', ''); sv(21, M.s2.신호어); sv(22, M.s2.H);
+  sv(18, M.s2.분류); set('B20', !M.s2.그림문자.length ? (M.noData ? '자료없음' : '해당없음') : ''); sv(21, M.s2.신호어); sv(22, M.s2.H);
   sv(24, M.s2.P.예방); sv(25, M.s2.P.대응); sv(26, M.s2.P.저장); sv(27, M.s2.P.폐기);
   rowEl(20).setAttribute('ht', M.s2.그림문자.length ? '49.1' : '15');
   // 3. 구성성분
@@ -559,10 +584,11 @@ async function buildMonomerXlsx(sample, monomers) {
 // ---------- 워드 채우기 ----------
 const xmlEsc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const pngSize = b => (b && b.length > 24 && b[1] === 0x50 && b[2] === 0x4E) ? [(b[16] << 24 | b[17] << 16 | b[18] << 8 | b[19]) >>> 0, (b[20] << 24 | b[21] << 16 | b[22] << 8 | b[23]) >>> 0] : null;
-async function fillDocx(b64, map, images) {
+async function fillDocx(b64, map, images, pre) {
   await loadScript('jszip');
   const zip = await JSZip.loadAsync(b64ToBytes(b64));
   let x = await zip.file('word/document.xml').async('string');
+  if (pre) x = pre(x);
   Object.entries(map).forEach(([k, v]) => {
     const tok = '{{' + k + '}}', lines = String(v == null ? '' : v).split(/\r?\n/);
     // 여러 줄 값이 한 문단을 다 차지하면 줄마다 문단을 나눔(내어쓰기 유지)
@@ -630,16 +656,223 @@ async function pdfFonts(blob, ext) {
   for (const p of files) { let t = await zip.file(p).async('string'); t = t.replace(/((?:w:ascii|w:hAnsi|w:eastAsia|w:cs|w:name|typeface)="|<(?:name|rFont) val=")([^"]*)"/g, (m, a, f) => a + swap(f) + '"'); zip.file(p, t); }
   return zip.generateAsync({ type: 'blob' });
 }
-async function deliver(blob, base, ext, fmt) {
+async function deliver(blob, base, ext, fmt, opt) {
   if (fmt !== 'pdf') download(blob, base + '.' + ext);
   if (fmt === 'pdf' || fmt === 'both') {
     const pb = (ext === 'docx' || ext === 'xlsx') ? await pdfFonts(blob, ext).catch(() => blob) : blob;
-    const b64 = await window.serverCall('toPdf', await blobToB64(pb), ext, base);
+    const b64 = await window.serverCall('toPdf', await blobToB64(pb), ext, base, opt || null);
     download(new Blob([b64ToBytes(b64)], { type: 'application/pdf' }), base + '.pdf');
   }
 }
-async function buildSelfCheck(v, stampB64) { const T = await templates(); return fillDocx(T.selfcheck, v, { 'word/media/image1.png': stampB64 ? b64ToBytes(stampB64) : null }); }
+// ---------- 자진확인서: 성분(= 출고·MSDS 성분)으로 신규·기존·③유해화학물질 표와 있음/없음 표시를 채움. 양식 문구는 그대로, 표 줄만 늘림 ----------
+const HAZ_CATS = ['인체급성유해성물질', '인체만성유해성물질', '생태유해성물질', '사고대비물질', '제한 또는 금지물질', '허가물질'];
+function hazOf(c) {
+  const out = new Set(), add = t => { t = String(t || ''); if (/인체\s*급성/.test(t)) out.add(0); if (/인체\s*만성/.test(t)) out.add(1); if (/생태/.test(t)) out.add(2); if (/사고대비/.test(t)) out.add(3); if (/제한|금지/.test(t)) out.add(4); if (/허가/.test(t)) out.add(5); };
+  const r = KE[(c.cas || '').trim()];
+  if (r && typeof r === 'object' && Array.isArray(r.cls)) r.cls.forEach(x => { if (/인체등유해성|유독/.test(x.n)) { if (x.cont) add(x.cont); else out.add(0); } else add(x.n); });
+  const s = compData(c), L = s && s.law && s.law.화관법; if (L && !/확인 필요|해당없음/.test(L)) add(L);
+  return out;
+}
+function isExistingComp(c) {
+  const r = KE[(c.cas || '').trim()], s = compData(c);
+  if (r && typeof r === 'object' && !r.err && (r.ke || (r.cls || []).some(x => /기존화학물질/.test(x.n)))) return true;
+  if (s && (s.key || /기존화학물질/.test((s.law && s.law.화평법) || ''))) return true;
+  return false;
+}
+function selfParts(comps, qty) {
+  const fmt = v => v == null || v === '' ? '' : String(+(+v).toFixed(4));
+  const casTxt = c => { const r = KE[(c.cas || '').trim()], ke = r && typeof r === 'object' && r.ke; return (c.cas || '') + (ke ? ` (${ke})` : ''); };
+  const nm = c => { const s = compData(c); return (c.main ? c.name : (s ? s.name : c.name)) || c.cas || ''; };
+  const neu = [], exist = [], haz = HAZ_CATS.map(() => []), flags = [];
+  comps.filter(c => c.name || c.cas).forEach(c => {
+    const row = { name: nm(c), cas: casTxt(c), pct: fmt(c.pct) };
+    if (!c.면제번호 && isExistingComp(c)) exist.push(row);
+    else { neu.push({ ...row, name: c.면제번호 ? `${row.name}\n(${c.면제번호})` : row.name, qty });
+      if (!c.면제번호) flags.push(`${row.name}: 기존화학물질 목록에서 찾지 못했는데 면제번호가 없습니다(신규화학물질 표에 넣음).`); }
+    hazOf(c).forEach(i => haz[i].push(row));
+  });
+  return { neu, exist, haz, flags };
+}
+function selfTables(x, P) {
+  const tbls = [...x.matchAll(/<w:tbl>[\s\S]*?<\/w:tbl>/g)]; if (tbls.length < 3) return x;
+  const split = t => { const rs = [...t.matchAll(/<w:tr\b[\s\S]*?<\/w:tr>/g)]; const last = rs[rs.length - 1]; return { head: t.slice(0, rs[0].index), rows: rs.map(m => m[0]), tail: t.slice(last.index + last[0].length) }; };
+  const t1 = split(tbls[0][0]), rPr0 = (t1.rows[1].match(/<w:r\b[^>]*>\s*(<w:rPr>[\s\S]*?<\/w:rPr>)/) || ['', ''])[1];
+  // 가운데 정렬: pPr 안 순서(jc는 rPr 등보다 앞)를 지켜 넣음
+  const center = pPr => { if (!pPr) return '<w:pPr><w:jc w:val="center"/></w:pPr>'; if (/<w:jc /.test(pPr)) return pPr.replace(/<w:jc [^>]*\/>/, '<w:jc w:val="center"/>');
+    const m = pPr.match(/<w:(textDirection|textAlignment|textboxTightWrap|outlineLvl|divId|cnfStyle|rPr|sectPr|pPrChange)\b|<\/w:pPr>/); return pPr.slice(0, m.index) + '<w:jc w:val="center"/>' + pPr.slice(m.index); };
+  const tcSet = (tc, text, mid) => {
+    const pm = tc.match(/<w:p\b[\s\S]*?<\/w:p>/); if (!pm) return tc;
+    const p = pm[0], pOpen = p.match(/^<w:p\b[^>]*>/)[0], pPr0 = (p.match(/<w:pPr>[\s\S]*?<\/w:pPr>/) || [''])[0], pPr = mid ? center(pPr0) : pPr0, rPr = (p.match(/<w:r\b[^>]*>\s*(<w:rPr>[\s\S]*?<\/w:rPr>)/) || ['', rPr0])[1];
+    const runs = String(text == null ? '' : text).split('\n').map((l, i) => `<w:r>${rPr}${i ? '<w:br/>' : ''}<w:t xml:space="preserve">${xmlEsc(l)}</w:t></w:r>`).join('');
+    return tc.slice(0, pm.index) + pOpen + pPr + runs + '</w:p>' + tc.slice(pm.index + p.length).replace(/<w:p\b[\s\S]*?<\/w:p>/g, '');
+  };
+  const rowSet = (r, vals) => { let i = 0; return r.replace(/<w:tc>[\s\S]*?<\/w:tc>/g, tc => { const k = i++, v = vals[k]; return v === undefined ? tc : tcSet(tc, v, k > 0); }); };
+  const box = (frag, has) => frag.replace(/(있음<\/w:t>[\s\S]*?<w:t[^>]*>)([□■])/, (m, a) => a + (has ? '■' : '□')).replace(/(없음<\/w:t>[\s\S]*?<w:t[^>]*>)([□■])/, (m, a) => a + (has ? '□' : '■'));
+  // 1) 신규화학물질 표
+  const n1 = Math.max(3, P.neu.length), r1 = [t1.rows[0]];
+  for (let i = 0; i < n1; i++) { const c = P.neu[i]; r1.push(rowSet(c ? t1.rows[1] : (t1.rows[2] || t1.rows[1]), c ? [c.name, c.cas, c.qty, c.pct] : ['', '', '', ''])); }
+  // 2) 기존화학물질 표
+  const t2 = split(tbls[1][0]), n2 = Math.max(2, P.exist.length), r2 = [t2.rows[0]];
+  for (let i = 0; i < n2; i++) { const c = P.exist[i]; r2.push(rowSet(t2.rows[1], c ? [c.name, c.cas, c.pct] : ['', '', ''])); }
+  // 3) ③ 유해화학물질 등
+  const t3 = split(tbls[2][0]), r3 = t3.rows.map((r, i) => { if (i === 0 || i > 6) return r; const L = P.haz[i - 1] || [];
+    let j = 0; return r.replace(/<w:tc>[\s\S]*?<\/w:tc>/g, tc => { const k = j++; if (k === 1) return box(tc, L.length > 0); if (k === 2) return tcSet(tc, L.map(c => c.name).join('\n')); if (k === 3) return tcSet(tc, L.map(c => c.cas).join('\n'), true); if (k === 4) return tcSet(tc, L.map(c => c.pct).join('\n'), true); return tc; }); });
+  const out = [t1.head + r1.join('') + t1.tail, t2.head + r2.join('') + t2.tail, t3.head + r3.join('') + t3.tail];
+  let y = x.slice(0, tbls[0].index) + out[0] + x.slice(tbls[0].index + tbls[0][0].length, tbls[1].index) + out[1] + x.slice(tbls[1].index + tbls[1][0].length, tbls[2].index) + out[2] + x.slice(tbls[2].index + tbls[2][0].length);
+  // 표 줄이 두 페이지에 걸쳐 나뉘지 않게(cantSplit — trPr 안 순서: trHeight 등보다 앞)
+  y = y.replace(/<w:tbl>[\s\S]*?<\/w:tbl>/g, t => t.replace(/<w:tr\b[^>]*>(\s*<w:tblPrEx>[\s\S]*?<\/w:tblPrEx>)?(\s*<w:trPr>[\s\S]*?<\/w:trPr>)?/g, (m, ex, tp) => {
+    if (tp) { if (/<w:cantSplit/.test(tp)) return m; const k = tp.search(/<w:(trHeight|tblHeader|tblCellSpacing|jc|hidden|ins|del|trPrChange)\b|<\/w:trPr>/); return m.replace(tp, tp.slice(0, k) + '<w:cantSplit/>' + tp.slice(k)); }
+    return m + '<w:trPr><w:cantSplit/></w:trPr>'; }));
+  // ①② (Word 자동 번호)를 글자로: PDF 변환·다른 보기에서도 같게 보이게. 들여쓰기는 번호 수준(왼쪽 800, 내어쓰기 400) 그대로
+  const lit = (key, ch) => { y = y.replace(new RegExp('<w:p\\b(?:(?!<w:p\\b)[\\s\\S])*?' + key + '[\\s\\S]*?<\\/w:p>'), p => {
+    if (!/<w:numPr>/.test(p)) return p; const rPr = (p.match(/<w:r\b[^>]*>\s*(<w:rPr>[\s\S]*?<\/w:rPr>)/) || ['', ''])[1];
+    p = p.replace(/<w:numPr>[\s\S]*?<\/w:numPr>/, '').replace(/(<w:pPr>(?:(?!<\/w:pPr>)[\s\S])*?)(<w:rPr>|<\/w:pPr>)/, (m, a, b) => a + (/<w:ind /.test(a) ? '' : '<w:ind w:left="800" w:hanging="400"/>') + b);
+    return p.replace(/<\/w:pPr>/, `</w:pPr><w:r>${rPr}<w:t>${ch}</w:t><w:tab/></w:r>`); }); };
+  lit('신규화학물질: ', '①'); lit('기존화학물질: ', '②');
+  // 신규화학물질: / 기존화학물질: 있음·없음
+  y = y.replace(/신규화학물질: <\/w:t>[\s\S]*?없음<\/w:t>[\s\S]*?[□■]/, m => box(m, P.neu.length > 0));
+  y = y.replace(/기존화학물질: <\/w:t>[\s\S]*?없음<\/w:t>[\s\S]*?[□■]/, m => box(m, P.exist.length > 0));
+  return y;
+}
+async function buildSelfCheck(v, stampB64, parts) {
+  const T = await templates(), map = { ...v, 물질명: '', 면제번호: '', 수량: '', 함량: '' };
+  return fillDocx(T.selfcheck, map, { 'word/media/image1.png': stampB64 ? b64ToBytes(stampB64) : null }, parts ? x => selfTables(x, parts) : null);
+}
 async function buildCasCert(v, mol, stampB64) { const T = await templates(); return fillDocx(T.cas, v, { 'word/media/image1.png': await structurePng(mol), 'word/media/stamp.png': stampB64 ? b64ToBytes(stampB64) : null }); }
+
+// ---------- 삼성디스플레이 화학물질 보증서 (SDC Rev6.0 엑셀 양식 그대로, 칸 값만 바꿈) ----------
+// 1번 표: 화관법(환경공단 조회)·산안법(안전보건공단 조회)·위험물(MSDS 15번)은 자동, 자료원이 없는 칸은 '없음' + 확인 필요 목록
+function sdcHaz(c) {
+  const out = new Set(), cas = (c.cas || '').trim(), r = KE[cas], s = compData(c);
+  const addTxt = t => { t = String(t || '');
+    if (/인체\s*급성/.test(t)) out.add('급성'); if (/인체\s*만성/.test(t)) out.add('만성'); if (/생태/.test(t)) out.add('생태'); if (/사고대비/.test(t)) out.add('사고');
+    if (/허가/.test(t)) out.add('허가'); if (/제한/.test(t)) out.add('제한'); if (/금지/.test(t)) out.add('금지'); };
+  if (r && typeof r === 'object' && Array.isArray(r.cls)) r.cls.forEach(x => { if (/인체등유해성|유독/.test(x.n)) { if (x.cont) addTxt(x.cont); else out.add('급성'); } else addTxt(x.n); });
+  const L = s && s.law && s.law.화관법; if (L && !/확인 필요|해당없음/.test(L)) addTxt(L);
+  return out;
+}
+function sdcSa(c) { // 산안법 문구 (안전보건공단 조회 → 성분 사전 → 용매 기본값)
+  const cas = (c.cas || '').trim(), s = compData(c), L = s && s.law && s.law.산안법;
+  if (L && !/확인 필요/.test(L)) return { t: L };
+  const v = keLaw(cas, '산안법', c.name || (s && s.name)); if (v) return { t: v };
+  if (s && s.key && SOLV[s.key]) return { t: LAW_SOLV };
+  return { t: '', unknown: !!cas || !!s };
+}
+async function buildSdcGuarantee(v, comps0, stampB64) {
+  // v: {회사명, 제품명, 날짜(yy.mm.dd), 사업자번호, 주소}  stampB64: null이면 양식의 직인 그대로, ''이면 직인 지움
+  await loadScript('jszip'); const T = await templates(); if (!T.sdcGuar) throw new Error('삼성디스플레이 보증서 양식이 아직 없습니다. 설정 → 기타 → 고객사 양식에서 보증서 엑셀 파일을 올려 주세요.');
+  const zip = await JSZip.loadAsync(b64ToBytes(T.sdcGuar));
+  const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main', PATH = 'xl/worksheets/sheet1.xml';
+  const doc = new DOMParser().parseFromString(await zip.file(PATH).async('string'), 'application/xml'), sd = doc.getElementsByTagName('sheetData')[0];
+  const colN = c => [...c].reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0);
+  const rowEl = n => { let rw = [...sd.getElementsByTagName('row')].find(x => +x.getAttribute('r') === n); if (!rw) { rw = doc.createElementNS(NS, 'row'); rw.setAttribute('r', n); const after = [...sd.getElementsByTagName('row')].find(x => +x.getAttribute('r') > n); sd.insertBefore(rw, after || null); } return rw; };
+  const set = (addr, text) => {
+    const m = addr.match(/([A-Z]+)(\d+)/), rw = rowEl(+m[2]);
+    let c = [...rw.getElementsByTagName('c')].find(x => x.getAttribute('r') === addr);
+    if (!c) { c = doc.createElementNS(NS, 'c'); c.setAttribute('r', addr); const after = [...rw.getElementsByTagName('c')].find(x => colN(x.getAttribute('r').replace(/\d+/, '')) > colN(m[1])); rw.insertBefore(c, after || null); }
+    while (c.firstChild) c.removeChild(c.firstChild);
+    const val = text == null ? '' : String(text);
+    if (val === '') { c.removeAttribute('t'); return; }
+    if (typeof text === 'number') { c.removeAttribute('t'); const e = doc.createElementNS(NS, 'v'); e.textContent = val; c.appendChild(e); return; }
+    c.setAttribute('t', 'inlineStr'); const is = doc.createElementNS(NS, 'is'), t = doc.createElementNS(NS, 't'); t.setAttribute('xml:space', 'preserve'); t.textContent = val; is.appendChild(t); c.appendChild(is);
+  };
+  const box = b => b ? '■' : '□', flags = [];
+  const comps = comps0.filter(c => c.name || c.cas).map(c => ({ ...c, s: compData(c) }));
+  const nm = c => (c.main ? c.name : (c.s ? c.s.name : c.name)) || c.cas || '';
+  const line = c => `${nm(c)}${c.cas ? ` (${c.cas})` : ''}`, pctTxt = c => c.pct === '' || c.pct == null ? '' : `${+(+c.pct).toFixed(4)}`;
+  // 머리말·서명
+  ['C7', 'C78', 'C98'].forEach(a => set(a, v.회사명)); ['C8', 'C79'].forEach(a => set(a, v.제품명));
+  ['L74', 'L96'].forEach(a => set(a, v.날짜)); set('D99', v.사업자번호); set('C100', v.주소);
+  // 신규화학물질: 면제받은 신규물질 → 등록면제대상 있음 / 기존물질만 → 둘 다 없음
+  const neu = comps.filter(c => c.면제번호 || !isExistingComp(c));
+  neu.filter(c => !c.면제번호).forEach(c => flags.push(`${nm(c)}: 기존화학물질 목록에서 찾지 못했는데 면제번호가 없습니다(등록면제대상으로 표시함).`));
+  set('J14', box(false)); set('J15', box(neu.length > 0)); set('L14', box(!neu.length));
+  // 있음이면 J칸에 물질명(CAS), 아래 J칸에 함량
+  const fill = (r, L) => { set('J' + r, L.map(line).join('\n')); set('J' + (r + 1), L.map(pctTxt).join('\n')); return L.length > 0; };
+  const group = (noneCell, items) => { let any = false; items.forEach(([r, L]) => { if (fill(r, L)) any = true; }); set(noneCell, box(!any)); return any; };
+  const H = comps.map(c => ({ c, k: sdcHaz(c) })), by = k => H.filter(x => x.k.has(k)).map(x => x.c);
+  group('L16', [[16, by('급성')], [18, by('만성')], [20, by('생태')], [22, by('사고')]]);
+  group('L24', [[24, by('허가')]]); group('L26', [[26, by('제한')]]); group('L28', [[28, by('금지')]]);
+  group('L30', [[30, []]]); group('L32', [[32, []]]);
+  // 산안법
+  const SA = comps.map(c => ({ c, r: sdcSa(c) })), saBy = re => SA.filter(x => re.test(x.r.t)).map(x => x.c);
+  SA.filter(x => x.r.unknown).forEach(x => flags.push(`${nm(x.c)}: 산업안전보건법 규제 정보를 찾지 못해 '없음'으로 넣었습니다.`));
+  group('L34', [[34, saBy(/금지/)]]); group('L36', [[36, saBy(/허가대상/)]]); group('L38', [[38, saBy(/관리대상/)]]); group('L40', [[40, saBy(/특수건강/)]]);
+  const K = c => (c.s && c.s.cls) || {}, carc = comps.filter(c => K(c).carc), repr = comps.filter(c => K(c).repr);
+  set('D42', `${box(carc.length)} 발암성`); set('E42', `${box(repr.length)} 생식독성`); set('F42', '□ 생식세포 \n   변이원성');
+  group('L42', [[42, [...new Set([...carc, ...repr])]]]);
+  // 위험물(제4류): MSDS 15번과 같은 판단
+  const M = msdsContent({ 제품명: v.제품명, 성분: comps0 }, { 회사명: v.회사명, 주소: v.주소, 전화: '' });
+  const haz4 = M.s15.위험물 && M.s15.위험물 !== '해당없음';
+  const liq = haz4 ? comps.filter(c => c.s && c.s.liquid) : [];
+  ['D44', 'E44', 'F44'].forEach((a, i) => set(a, `□ ${i + 1}류`)); set('D45', `${box(haz4)} 4류`); set('E45', '□ 5류'); set('F45', '□ 6류');
+  group('L44', [[44, liq]]);
+  if (haz4) flags.push(`위험물: ${M.s15.위험물}`);
+  ['L46', 'L48', 'L50', 'L52', 'L54'].forEach((a, i) => group(a, [[46 + i * 2, []]]));
+  flags.push('배출량 조사대상·잔류성오염물질·수질오염/특정수질유해물질·대기오염물질·삼성디스플레이 A/B/C등급은 자료원이 없어 "없음"으로 넣었습니다 — 확인 필요');
+  // 2. 구성성분 (6개까지) — 이름 칸은 줄바꿈 서식, 함량 칸은 G61의 % 서식
+  const COLS = ['G', 'H', 'I', 'J', 'K', 'L'];
+  const stDoc = new DOMParser().parseFromString(await zip.file('xl/styles.xml').async('string'), 'application/xml'), xfs = stDoc.getElementsByTagName('cellXfs')[0];
+  const cellOf = a => [...rowEl(+a.match(/\d+/)[0]).getElementsByTagName('c')].find(x => x.getAttribute('r') === a);
+  const sOf = a => { const c = cellOf(a); return c ? +(c.getAttribute('s') || 0) : 0; };
+  const wrapXf = i => { const xs = [...xfs.getElementsByTagName('xf')], cp = xs[i].cloneNode(true); let al = cp.getElementsByTagName('alignment')[0];
+    if (!al) { al = stDoc.createElementNS(NS, 'alignment'); cp.appendChild(al); } al.setAttribute('wrapText', '1'); al.removeAttribute('shrinkToFit'); al.setAttribute('vertical', 'center'); if (!al.getAttribute('horizontal')) al.setAttribute('horizontal', 'center');
+    cp.setAttribute('applyAlignment', '1'); xfs.appendChild(cp); xfs.setAttribute('count', xs.length + 1); return xs.length; };
+  const nameXf = wrapXf(sOf('G60')), pctXf = sOf('G61');
+  const r59 = rowEl(59); r59.setAttribute('ht', comps.some(c => nm(c).length > 14) ? '36' : '18'); r59.setAttribute('customHeight', '1');
+  if (comps.length > 6) flags.push(`구성성분이 ${comps.length}개입니다 — 7번째부터는 양식의 2번 표를 추가해 직접 적어 주세요.`);
+  let noTox = false;
+  COLS.forEach((col, i) => { const c = comps[i];
+    if (!c) { [59, 60, 61, 62, 63, 64, 65, 66].forEach(r => set(col + r, '')); return; }
+    const s = c.s || {}; if (!s.ld50) noTox = true;
+    set(col + 59, nm(c)); cellOf(col + 59).setAttribute('s', nameXf); set(col + 60, c.cas || '-'); set(col + 61, ''); cellOf(col + 61).setAttribute('s', pctXf); set(col + 61, c.pct === '' || c.pct == null ? '' : +(+c.pct / 100).toFixed(6));
+    set(col + 62, s.rphrase || '-'); set(col + 63, s.ld50 || '-'); set(col + 64, s.ld50Derm || '-'); set(col + 65, s.lc50 || '-'); set(col + 66, s.iarc || 'N'); });
+  if (noTox) flags.push('독성정보(LD50·LC50)가 없는 성분은 "-"로 넣었습니다 — 양식상 필수 기입 항목이라 자료가 있으면 고쳐 주세요.');
+  zip.file(PATH, new XMLSerializer().serializeToString(doc)); zip.file('xl/styles.xml', new XMLSerializer().serializeToString(stDoc));
+  if (stampB64 != null) zip.file('xl/media/image2.png', stampB64 ? b64ToBytes(stampB64) : b64ToBytes('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='));
+  const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  return { blob, flags };
+}
+
+// ---------- 경고표지 (125 mL 날젠병용, 가로 90 × 세로 60 mm) ----------
+async function buildLabel(inp, company, logoB64) {
+  await loadScript('exceljs'); const T = await templates();
+  const M = msdsContent(inp, company), C = M.C;
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('경고표지', { views: [{ showGridLines: false }], pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: false, scale: 100, margins: { left: 0.4, right: 0.4, top: 0.4, bottom: 0.4, header: 0, footer: 0 }, printArea: 'B2:D6' } });
+  ws.columns = [{ width: 1 }, { width: 13 }, { width: 17 }, { width: 18 }]; // B:D ≈ 90 mm
+  const ht = [4, 22, 36, 30, 52, 30]; ht.forEach((h, i) => ws.getRow(i + 1).height = h); // 2~6줄 합 170 pt ≈ 60 mm
+  const F = { name: '맑은 고딕', size: 6.5 }, thin = { style: 'thin', color: { argb: 'FF000000' } }, med = { style: 'medium', color: { argb: 'FF000000' } };
+  const put = (addr, v, o = {}) => { const c = ws.getCell(addr); c.value = v; c.font = { ...F, ...(o.font || {}) }; c.alignment = { vertical: o.v || 'top', horizontal: o.h || 'left', wrapText: true, indent: o.indent || 0 }; return c; };
+  ws.mergeCells('B2:D2'); put('B2', inp.제품명 || '', { font: { size: 12, bold: true }, v: 'middle', h: 'center' });
+  // 그림문자 + 신호어
+  ws.mergeCells('B3:C3'); ws.mergeCells('B4:D4'); ws.mergeCells('B5:D5'); ws.mergeCells('C6:D6');
+  const pics = C.pic || [], sz = 44;
+  if (pics.length) pics.slice(0, 5).forEach((g, i) => { if (!T.ghs || !T.ghs[g]) return; const id = wb.addImage({ base64: 'data:image/png;base64,' + T.ghs[g], extension: 'png' }); ws.addImage(id, { tl: { nativeCol: 1, nativeColOff: (3 + i * (sz + 2)) * 9525, nativeRow: 2, nativeRowOff: 2 * 9525 }, ext: { width: sz, height: sz }, editAs: 'oneCell' }); });
+  else put('B3', M.noData ? '그림문자: 자료없음' : '그림문자: 해당없음', { v: 'middle', indent: 1 });
+  put('D3', C.signal ? `신호어: ${C.signal}` : `신호어: ${M.noData ? '자료없음' : '해당없음'}`, { font: { size: 10, bold: true, color: { argb: C.signal === '위험' ? 'FFC00000' : 'FF000000' } }, v: 'middle', h: 'center' });
+  // 유해·위험문구
+  const unclassified = !C.cls.length && !M.noData;
+  const hTxt = C.h.length ? C.h.map(h => `${h} ${H[h]}`).join(' / ')
+    : unclassified ? '본 제품은 산업안전보건법 제104조에 따른 분류기준에 따라 분류되지 않음.'
+    : `유해성 시험 자료가 없어 분류하지 못함(${(M.nodataNames || []).join(', ')}) — 취급 시 주의할 것.`;
+  put('B4', { richText: [{ text: '유해·위험문구\n', font: { ...F, bold: true } }, { text: hTxt, font: F }] }, { indent: 0 });
+  // 예방조치문구 (길면 앞부분만 + MSDS 참조)
+  const allP = [...C.p.예방, ...C.p.대응, ...C.p.저장, ...C.p.폐기];
+  let pTxt = '', more = false;
+  if (!allP.length) pTxt = unclassified ? '본 제품은 분류되지 않으므로 해당 없음. 물질안전보건자료(MSDS)를 참고하여 취급할 것.' : '보호장갑·보안경을 착용하고 환기가 잘 되는 곳에서 취급할 것. 자세한 내용은 물질안전보건자료(MSDS) 참조.';
+  else { const out = []; for (const p of allP) { const t = `${p} ${P[p]}`; if ([...out, t].join(' / ').length > 170) { more = true; break; } out.push(t); } pTxt = out.join(' / ') + (more ? ' / 그 밖의 예방조치문구는 물질안전보건자료(MSDS) 참조' : ''); }
+  put('B5', { richText: [{ text: '예방조치문구\n', font: { ...F, bold: true } }, { text: pTxt, font: { ...F, size: 6 } }] });
+  // 공급사
+  if (logoB64) { const id = wb.addImage({ base64: 'data:image/png;base64,' + logoB64, extension: 'png' }); const w = 84, h = Math.round(w * 135 / 825); ws.addImage(id, { tl: { nativeCol: 1, nativeColOff: 4 * 9525, nativeRow: 5, nativeRowOff: Math.round((26 * 96 / 72 - h) / 2) * 9525 }, ext: { width: w, height: h }, editAs: 'oneCell' }); }
+  else put('B6', company.회사명 || '', { font: { bold: true }, v: 'middle' });
+  put('C6', `공급사 : ${company.회사명 || ''}\n주   소 : ${company.주소 || ''}\n연락처 : ${company.전화 || ''}`, { font: { size: 6 }, v: 'middle' });
+  // 테두리: 바깥 굵게, 칸 사이 가늘게
+  for (let r = 2; r <= 6; r++) for (let c = 2; c <= 4; c++) ws.getCell(r, c).border = { top: r === 2 ? med : thin, bottom: r === 6 ? med : thin, left: c === 2 ? med : undefined, right: c === 4 ? med : undefined };
+  ws.getCell('C3').border = { ...ws.getCell('C3').border }; ws.getCell('D3').border = { ...ws.getCell('D3').border, left: thin };
+  const buf = await wb.xlsx.writeBuffer();
+  return { blob: new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), flags: M.flags || [] };
+}
 
 // ---------- 통지서 읽기 ----------
 async function readNotice(file) {
@@ -664,5 +897,5 @@ async function readNotice(file) {
   };
 }
 
-window.Docs = { hOf, setDict, compData, findComp, toComps, BASE_COMPS, templates, buildRnd, buildIdPng, deliver, blobToB64, SOLV, SOLV_ORDER, classify, msdsContent, buildMsdsXlsx, buildMonomerXlsx, buildSelfCheck, buildCasCert, readNotice, download, safeName, ymd, loadScript };
+window.Docs = { hOf, setDict, setKe, keLaw, selfParts, compData, findComp, toComps, BASE_COMPS, templates, buildRnd, buildIdPng, deliver, blobToB64, SOLV, SOLV_ORDER, classify, msdsContent, buildMsdsXlsx, buildMonomerXlsx, buildSelfCheck, buildCasCert, buildSdcGuarantee, buildLabel, readNotice, download, safeName, ymd, loadScript };
 })();

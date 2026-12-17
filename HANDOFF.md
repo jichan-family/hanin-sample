@@ -115,3 +115,15 @@
 - isSampleComp/markMain: 주성분 표시 없는 성분도 샘플 물질명·제품명·통지물질명·CAS로 주성분 판단. formOfComps(L, s)·shipForm: 성분 1개 100%가 샘플 물질이면 단일물질(저장된 예전 mix도 읽을 때 단일물질). 저장된 MSDS 성분에도 주성분 표시.
 - 출고 목록: 날짜·고객사 줄바꿈 없음, 성분 배지 최대 300px 말줄임.
 - MSDS 작성: 샘플로 돌아가기 버튼을 아래 버튼줄 오른쪽 끝으로(#m_from).
+
+## v0.7.1 (2026-12-17) 삼성디스플레이 서류
+- src/app.js·docs.js를 이번에 releases 최신과 맞춤(이전엔 src가 v0.5.x로 뒤처져 있었음). 앞으로 고칠 때는 releases/<최신>/App.html·Docs.html 본문 = src와 같은지 먼저 확인.
+- SUB_DOCS에 '화학물질보증서'·'경고표지'. coDocs: 작성서류에 MSDS가 있는 출고사는 두 서류도 가능. [제출 서류] 탭 sdcRun·labelRun(sdReadyComps 공통).
+- 보증서 docs.js buildSdcGuarantee(v, comps, stampB64): SDC Rev6.0 엑셀 칸만 바꿈. 신규물질(면제 또는 기존 아님) → J15 등록면제대상 ■, 기존만 → L14 없음 ■. 화관법 sdcHaz(KE cls), 산안법 sdcSa(공단 sa→사전→용매 LAW_SOLV), CMR은 사전 cls carc/repr, 위험물은 MSDS s15. 배출량·잔류성·물환경·대기·SDC등급은 '없음'+확인 목록. 2번 표 6개까지(이름 칸 G60 서식 복사+줄바꿈, 함량은 G61 % 서식).
+- 보증서 양식은 저장소에 없음(SAMSUNG SECRET + 직인): 설정 → 기타 → 고객사 양식에서 사용자가 올림 → Code.gs saveFormFile(드라이브 파일, 스크립트 속성 FORM_sdcGuar) → getTemplates가 T.sdcGuar로 넣음. 공개 저장소에 대외비·직인 파일을 넣지 말 것.
+- 경고표지 buildLabel: ExcelJS, B2:D6 = 90×60 mm, 그림문자 T.ghs, 로고 T.logoHanin(한인일 때). P문구 170자 넘으면 'MSDS 참조'. PDF는 deliver(...,{actual:true}) → toPdf opt.actual = fitw=false&scale=1(실제 크기).
+- 시험: /home/claude/nt/t.cjs(@xmldom/xmldom·jszip·exceljs로 docs.js를 node에서 실행, tpl.json에 양식) → soffice로 PDF.
+
+## 데이터 넣는 경로 (중요)
+- 접속코드(CLAUDE_CODE)는 사용자가 따로 정한 값이라 모를 수 있음. 편집 비밀번호로 runBatchUi를 부르는 게 확실함: 내장 브라우저 앱 탭에서 callback 방식(위 '데이터 읽기'와 같음)으로 ['runBatchUi', JSON.stringify([pw, ops, apply]) ...]. 먼저 apply=false로 관리번호·경고 확인 후 true.
+- 구조로 샘플을 넣을 때는 물질명도 같이 넣을 것(claude_ops.js는 물질명을 만들지 않음).
