@@ -468,7 +468,7 @@ function renderExTab(s) {
   const insts = rows('고객사').map(x => x['회사명']); const inst0 = (L[0] && L[0]['기관']) || '동우화인켐';
   $('xd_co').innerHTML = cos.map(c => `<option value="${esc(c)}" ${c === S.exCo ? 'selected' : ''}>${esc(coFull(c))}</option>`).join('');
   $('xd_inst').innerHTML = (insts.length ? insts : ['동우화인켐']).map(c => `<option ${c === inst0 ? 'selected' : ''}>${esc(c)}</option>`).join('');
-  $('xd_date').value = (L[0] && L[0]['신청일']) || S.today; $('xd_name').value = s['물질명'] || ''; $('xd_use').value = s['용도'] ? useText(s['용도']) : '';
+  $('xd_date').value = (L[0] && L[0]['신청일']) || S.today; $('xd_name').value = s['물질명'] || ''; $('xd_cas').value = s['CAS'] || ''; $('xd_use').value = s['용도'] ? useText(s['용도']) : '';
   renderExDocs();
 }
 window.renderExDocs = () => {

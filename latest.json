@@ -1,7 +1,7 @@
 {
-  "version": "v0.7.5",
+  "version": "v0.7.6",
   "date": "2026-12-18",
-  "notes": "기본 정렬 관리번호 내림차순",
+  "notes": "신고면제 탭 CAS 복사",
   "files": [
     {
       "name": "Code",

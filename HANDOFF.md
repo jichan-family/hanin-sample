@@ -137,3 +137,4 @@
 - v0.7.4: SOLV.NMP 추가(SOLV_ORDER에도 — liquid 플래그는 SOLV_ORDER로 붙음), SOLV_SHORT/ALIAS. 생식독성: H360… 0.3%↑ → 구분1B(신호어 위험, GHS08), H361… 3%↑ → 구분2. H360D 문구·P문구(HP=H351).
 - 데이터: 엘에스켐-39~46 출고 제출형태 {t:sol,p:30,s:[NMP 70]}, 샘플 MSDS정보['엘에스켐|(30% NMP)'] 저장(2026-12-18 최초).
 - v0.7.5: 기본 정렬 S.sort='numDesc'(Index 선택 상자도 맨 위·selected).
+- v0.7.6: [신고면제] 탭 xd_cas(읽기 전용, 복사 버튼). 물질명 c4 + CAS c2.
