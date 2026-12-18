@@ -1,7 +1,7 @@
 {
-  "version": "v0.7.3",
+  "version": "v0.7.4",
   "date": "2026-12-18",
-  "notes": "CAS 미부여 확인서 고침(회사·제품명·고분자)",
+  "notes": "MSDS 용매 NMP 추가, 생식독성 1B",
   "files": [
     {
       "name": "Code",

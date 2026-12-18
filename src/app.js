@@ -240,8 +240,8 @@ function monoView(s, w, h) {
 }
 
 // ---------- 제출 형태 ----------
-const SOLV_SHORT = { EA: 'EA', MEK: 'MEK', ACT: 'Acetone', TOL: 'Toluene', HEX: 'Hexane', THF: 'THF', MC: 'MC', PGMEA: 'PGMEA', PGME: 'PGME', DMSO: 'DMSO' };
-const SOLV_ALIAS = { ACETONE: 'ACT', TOLUENE: 'TOL', HEXANE: 'HEX', 'N-HEXANE': 'HEX', 'ETHYL ACETATE': 'EA', DCM: 'MC', 'METHYLENE CHLORIDE': 'MC' };
+const SOLV_SHORT = { EA: 'EA', MEK: 'MEK', ACT: 'Acetone', TOL: 'Toluene', HEX: 'Hexane', THF: 'THF', MC: 'MC', PGMEA: 'PGMEA', PGME: 'PGME', DMSO: 'DMSO', NMP: 'NMP' };
+const SOLV_ALIAS = { ACETONE: 'ACT', TOLUENE: 'TOL', HEXANE: 'HEX', 'N-HEXANE': 'HEX', 'ETHYL ACETATE': 'EA', DCM: 'MC', 'METHYLENE CHLORIDE': 'MC', 'N-METHYL-2-PYRROLIDONE': 'NMP', 'N-METHYL-2-PYRROLIDINONE': 'NMP' };
 function parseForm(str) { try { const o = typeof str === 'string' ? JSON.parse(str || 'null') : str; if (o && o.t) return o; } catch (e) {} return null; }
 function legacyForm(s) {
   const m = String((s && s['용매농도']) || '').match(/(\d+(?:\.\d+)?)\s*%\s*in\s*(.+)/i); if (!m) return null;

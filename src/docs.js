@@ -25,13 +25,13 @@ const H = {
   H224: '극인화성 액체 및 증기', H225: '고인화성 액체 및 증기', H226: '인화성 액체 및 증기', H302: '삼키면 유해함',
   H304: '삼켜서 기도로 유입되면 치명적일 수 있음', H315: '피부에 자극을 일으킴', H319: '눈에 심한 자극을 일으킴',
   H335: '호흡기계 자극을 일으킬 수 있음', H336: '졸음 또는 현기증을 일으킬 수 있음', H351: '암을 일으킬 것으로 의심됨',
-  H361d: '태아에 손상을 일으킬 것으로 의심됨', H361f: '생식능력에 손상을 일으킬 것으로 의심됨',
+  H360D: '태아에 손상을 일으킬 수 있음', H361d: '태아에 손상을 일으킬 것으로 의심됨', H361f: '생식능력에 손상을 일으킬 것으로 의심됨',
   H373: '장기간 또는 반복노출 되면 장기에 손상을 일으킬 수 있음', H411: '장기적인 영향에 의해 수생생물에게 유독함', H412: '장기적인 영향에 의해 수생생물에게 유해함',
   H300: '삼키면 치명적임', H301: '삼키면 유독함', H310: '피부와 접촉하면 치명적임', H311: '피부와 접촉하면 유독함', H312: '피부와 접촉하면 유해함',
   H314: '피부에 심한 화상과 눈에 손상을 일으킴', H317: '알레르기성 피부 반응을 일으킬 수 있음', H318: '눈에 심한 손상을 일으킴',
   H400: '수생생물에 매우 유독함', H410: '장기적인 영향에 의해 수생생물에 매우 유독함',
 };
-const H_ORDER = ['H224', 'H225', 'H226', 'H300', 'H301', 'H302', 'H304', 'H310', 'H311', 'H312', 'H314', 'H315', 'H317', 'H318', 'H319', 'H335', 'H336', 'H351', 'H361d', 'H361f', 'H373', 'H400', 'H410', 'H411', 'H412'];
+const H_ORDER = ['H224', 'H225', 'H226', 'H300', 'H301', 'H302', 'H304', 'H310', 'H311', 'H312', 'H314', 'H315', 'H317', 'H318', 'H319', 'H335', 'H336', 'H351', 'H360D', 'H361d', 'H361f', 'H373', 'H400', 'H410', 'H411', 'H412'];
 const P = {
   P201: '사용 전 취급 설명서를 확보하시오.', P202: '모든 안전 예방조치 문구를 읽고 이해하기 전에는 취급하지 마시오.',
   P210: '열, 고온의 표면, 스파크, 화염 및 그 밖의 점화원으로부터 멀리하시오. 금연', P233: '용기를 단단히 밀폐하시오.',
@@ -59,7 +59,7 @@ const HP = {
   H335: ['P261', 'P271', 'P304+P340', 'P312', 'P403+P233', 'P405', 'P501'],
   H351: ['P201', 'P202', 'P280', 'P308+P313', 'P405', 'P501'], H373: ['P260', 'P314', 'P501'], H411: ['P273', 'P391', 'P501'], H412: ['P273', 'P501'],
 };
-HP.H225 = HP.H226 = HP.H224; HP.H336 = HP.H335; HP.H361d = HP.H361f = HP.H351;
+HP.H225 = HP.H226 = HP.H224; HP.H336 = HP.H335; HP.H360D = HP.H361d = HP.H361f = HP.H351;
 HP.H300 = HP.H301 = ['P264', 'P270', 'P301+P310', 'P321', 'P330', 'P405', 'P501'];
 HP.H310 = HP.H311 = ['P262', 'P264', 'P270', 'P280', 'P302+P352', 'P310', 'P321', 'P361+P364', 'P405', 'P501'];
 HP.H312 = ['P280', 'P302+P352', 'P312', 'P321', 'P362+P364', 'P501'];
@@ -88,10 +88,12 @@ const SOLV = {
     cls: { se3: ['H336'] }, ld50: '6,190 - 10,000 mg/kg (쥐)', twa: '확인 필요', un: '3272', unName: 'ESTERS, N.O.S.' },
   PGME: { ko: '프로필렌 글리콜 모노메틸 에테르', name: 'PGME', syn: '1-Methoxy-2-propanol', cas: '107-98-2', fp: 32, bp: 120, mp: -97, d: '0.92', vp: '12 hPa (20 °C)', lel: '1.6', uel: '13.8', ait: 270, sol: '물과 혼화', waterSol: true,
     cls: { se3: ['H336'] }, ld50: '5,200 mg/kg (쥐)', twa: '100 ppm, STEL 150 ppm', un: '3092', unName: '1-METHOXY-2-PROPANOL' },
+  NMP: { ko: 'N-메틸-2-피롤리돈', name: 'N-Methyl-2-pyrrolidone', syn: '1-Methyl-2-pyrrolidinone, NMP', cas: '872-50-4', fp: 91, bp: 202, mp: -24, d: '1.03', vp: '0.32 hPa (20 °C)', lel: '1.3', uel: '9.5', ait: 245, sol: '물과 섞임', waterSol: true,
+    cls: { skin: 2, eye: 2, se3: ['H335'], repr: 'H360D' }, ld50: '3,914 mg/kg (쥐)', twa: '10 ppm (피부)', un: '', unName: '' },
 };
 SOLV.DMSO = { ko: '디메틸 설폭사이드', name: 'Dimethyl sulfoxide', syn: 'DMSO, Methyl sulfoxide', cas: '67-68-5', fp: 87, bp: 189, mp: 18.4, d: '1.10', vp: '0.55 hPa (20 °C)', lel: '2.6', uel: '42', ait: 215, sol: '물과 혼화', waterSol: true,
   cls: {}, ld50: '14,500 mg/kg (쥐)', twa: '해당없음', un: '해당없음', unName: '해당없음', law: { 산안법: '해당없음', 화평법: '기존화학물질' }, note: '피부로 빠르게 흡수되며 녹아 있는 다른 물질을 함께 운반할 수 있음' };
-const SOLV_ORDER = ['EA', 'MEK', 'ACT', 'TOL', 'HEX', 'THF', 'MC', 'PGMEA', 'PGME', 'DMSO'];
+const SOLV_ORDER = ['EA', 'MEK', 'ACT', 'TOL', 'HEX', 'THF', 'MC', 'PGMEA', 'PGME', 'DMSO', 'NMP'];
 SOLV_ORDER.forEach(k => { SOLV[k].liquid = true; SOLV[k].key = k; });
 // 성분 사전 기본값 (설정 → 성분 사전에서 고치거나 더할 수 있음). cls: ate(경구 mg/kg)·ateDerm·skin(1|2)·eye(1|2)·sens·acute(M)·chronic(1|2|3)·chronicM·ox
 const BASE_COMPS = [ // law(15번): 안전보건공단 MSDS 법규정보·한국환경공단 화학물질정보 조회 결과(2026-12-01). 목록에 없는 물질은 해당없음
@@ -176,8 +178,10 @@ function classify(comps) {
   } else cls.push('심한 눈 손상성/눈 자극성 : 구분1');
   if (sv.some(c => K(c).sens && c.pct >= 1)) { cls.push('피부 과민성 : 구분1'); hs.add('H317'); }
   if (sv.some(c => K(c).carc && c.pct >= 1)) { cls.push('발암성 : 구분2'); hs.add('H351'); }
-  const repr = sv.filter(c => K(c).repr && c.pct >= 3);
-  if (repr.length) { cls.push('생식독성 : 구분2'); repr.forEach(c => hs.add(K(c).repr)); }
+  // 생식독성: 구분1(H360…) 성분은 0.3% 이상이면 구분1B, 구분2(H361…)는 3% 이상이면 구분2
+  const repr1 = sv.filter(c => /^H360/.test(K(c).repr || '') && c.pct >= 0.3), repr2 = sv.filter(c => /^H361/.test(K(c).repr || '') && c.pct >= 3);
+  if (repr1.length) { cls.push('생식독성 : 구분1B'); repr1.forEach(c => hs.add(K(c).repr)); }
+  else if (repr2.length) { cls.push('생식독성 : 구분2'); repr2.forEach(c => hs.add(K(c).repr)); }
   if (sum(k => (k.se3 || []).includes('H336')) >= 20) { cls.push('특정표적장기 독성(1회 노출) : 구분3(마취작용)'); hs.add('H336'); }
   if (sum(k => (k.se3 || []).includes('H335')) >= 20) { cls.push('특정표적장기 독성(1회 노출) : 구분3(호흡기계 자극)'); hs.add('H335'); }
   if (sv.some(c => K(c).re2 && c.pct >= 10)) { cls.push('특정표적장기 독성(반복 노출) : 구분2'); hs.add('H373'); }
@@ -196,12 +200,12 @@ function classify(comps) {
   if ([...hs].some(h => /^H22[456]$/.test(h))) pic.push('GHS02');
   if (has('H314', 'H318')) pic.push('GHS05');
   if (has('H300', 'H301', 'H310', 'H311')) pic.push('GHS06');
-  if (has('H304', 'H351', 'H361d', 'H361f', 'H373')) pic.push('GHS08');
+  if (has('H304', 'H351', 'H360D', 'H361d', 'H361f', 'H373')) pic.push('GHS08');
   const g07 = ['H302', 'H312', 'H315', 'H317', 'H319', 'H335', 'H336'].filter(h => hs.has(h))
     .filter(h => !(pic.includes('GHS06') && /^H3(02|12)$/.test(h))).filter(h => !(pic.includes('GHS05') && /^H31[59]$/.test(h)));
   if (g07.length) pic.push('GHS07');
   if (has('H400', 'H410', 'H411')) pic.push('GHS09');
-  const danger = has('H224', 'H225', 'H304', 'H314', 'H318', 'H300', 'H301', 'H310', 'H311');
+  const danger = has('H224', 'H225', 'H304', 'H314', 'H318', 'H300', 'H301', 'H310', 'H311', 'H360D');
   const signal = !hs.size ? '' : danger ? '위험' : '경고';
   const hl = H_ORDER.filter(h => hs.has(h)).filter(h => !(h === 'H318' && hs.has('H314')));
   const pset = []; hl.forEach(h => (HP[h] || []).forEach(p => { if (!pset.includes(p)) pset.push(p); }));
@@ -304,7 +308,7 @@ function msdsContent(inp, company) {
     눈: corr || has('H318') ? '눈에 심한 손상을 일으킴' : has('H319') ? '눈에 심한 자극을 일으킴' : '자료없음',
     과민성: has('H317') ? '알레르기성 피부 반응을 일으킬 수 있음' : '자료없음',
     발암성: has('H351') ? '암을 일으킬 것으로 의심됨 (' + withData.filter(c => c.s.cls && c.s.cls.carc).map(short).join(', ') + ')' : '자료없음',
-    변이원성: '자료없음', 생식독성: C.h.some(h => /^H361/.test(h)) ? C.h.filter(h => /^H361/.test(h)).map(h => H[h]).join(', ') : '자료없음',
+    변이원성: '자료없음', 생식독성: C.h.some(h => /^H36[01]/.test(h)) ? C.h.filter(h => /^H36[01]/.test(h)).map(h => H[h]).join(', ') : '자료없음',
     se: has('H336') ? '졸음 또는 현기증을 일으킬 수 있음' : has('H335') ? '호흡기계 자극을 일으킬 수 있음' : '자료없음',
     re: has('H373') ? '장기간 또는 반복노출 되면 장기에 손상을 일으킬 수 있음' : '자료없음', 흡인: has('H304') ? '삼켜서 기도로 유입되면 치명적일 수 있음' : '자료없음',
   };

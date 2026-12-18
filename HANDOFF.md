@@ -134,3 +134,5 @@
 - [제출 서류] 행: 고객사 필요서류에 없는 서류는 숨김(MSDS는 항상). 경고표지는 msdsMade(s)(샘플 MSDS정보 또는 MSDS이력에 같은 제품명) 전에는 비활성, 필요서류면 '필수', 아니면 '요청 시'.
 - 데이터: 단량체 사전에 TFMB·DDM·ODA·6FDA·PMDA·BPDA·ODPA·NTDA·BPADA 추가(고분자 카드에 단량체 구조 표시는 monoView가 이미 함). 엘에스켐 출고사 대표·사업자번호 입력.
 - v0.7.3: [신고면제] 탭 S.exCo를 샘플마다 다시 정함(S.exCoSid). buildCasCert(v, mol, stamp, {noStruct}) — 제품명 줄을 물질명 위에 추가, 고분자/구조 없음이면 '2. 화학구조 정보'와 그림 문단을 지우고 3→2, 4→3.
+- v0.7.4: SOLV.NMP 추가(SOLV_ORDER에도 — liquid 플래그는 SOLV_ORDER로 붙음), SOLV_SHORT/ALIAS. 생식독성: H360… 0.3%↑ → 구분1B(신호어 위험, GHS08), H361… 3%↑ → 구분2. H360D 문구·P문구(HP=H351).
+- 데이터: 엘에스켐-39~46 출고 제출형태 {t:sol,p:30,s:[NMP 70]}, 샘플 MSDS정보['엘에스켐|(30% NMP)'] 저장(2026-12-18 최초).
