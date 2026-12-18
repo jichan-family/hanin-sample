@@ -5,7 +5,7 @@ const DEFAULT_COS = ['한인', '엘에스켐', '제이와이트리켐', '케미�
 const EX_DOCS = ['연구개발용확인서', 'CAS미부여확인서', '물질식별정보', '단량체정보'];
 const SUB_DOCS = ['자진확인서', 'MSDS', '화학물질보증서', '경고표지'];
 const DOC_LABEL = { 연구개발용확인서: '연구개발용 확인서', CAS미부여확인서: 'CAS 미부여 확인서', 물질식별정보: '물질 식별정보', 단량체정보: '단량체 정보', 자진확인서: '자진확인서', MSDS: 'MSDS', 화학물질보증서: '화학물질 보증서(삼성디스플레이)', 경고표지: '경고표지' };
-const S = window.S = { data: {}, samples: [], tab: '한인', kind: '전체', view: 'list', q: '', sort: 'new', pw: null, hits: null, OCL: null, mols: {}, dmols: {}, qEditor: null, fEditor: null, mEditor: null, editing: null, today: '', setTab: '기타', ptTab: '고객사', dTab: 'info' };
+const S = window.S = { data: {}, samples: [], tab: '한인', kind: '전체', view: 'list', q: '', sort: 'numDesc', pw: null, hits: null, OCL: null, mols: {}, dmols: {}, qEditor: null, fEditor: null, mEditor: null, editing: null, today: '', setTab: '기타', ptTab: '고객사', dTab: 'info' };
 
 // ---------- 공통 ----------
 const call = window.serverCall = (fn, ...args) => new Promise((ok, no) => {
