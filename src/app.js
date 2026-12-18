@@ -376,7 +376,8 @@ function render() {
   if (S.hits) L = L.filter(s => S.hits.has(s.id));
   if (S.hits && S.hitMode === 'sim') L.sort((a, b) => S.hits.get(b.id).score - S.hits.get(a.id).score);
   else if (S.sort === 'name') L.sort((a, b) => a['제품명'].localeCompare(b['제품명'], 'ko'));
-  else if (S.sort === 'num') L.sort((a, b) => companyOf(a).localeCompare(companyOf(b), 'ko') || numKey(a) - numKey(b));
+  else if (S.sort === 'num' || S.sort === 'numAsc') L.sort((a, b) => companyOf(a).localeCompare(companyOf(b), 'ko') || numKey(a) - numKey(b));
+  else if (S.sort === 'numDesc') L.sort((a, b) => companyOf(a).localeCompare(companyOf(b), 'ko') || numKey(b) - numKey(a));
   else L.sort((a, b) => { const ao = a['출처'] === '기존 자료', bo = b['출처'] === '기존 자료'; if (ao !== bo) return ao ? 1 : -1; if (ao) return numKey(b) - numKey(a); return (b['등록일'] || '').localeCompare(a['등록일'] || ''); });
   if (q && /^\S+-\d+$/.test(q)) L.sort((a, b) => ((b['관리번호'] || '').toLowerCase() === q) - ((a['관리번호'] || '').toLowerCase() === q));
   S.list = L;
@@ -544,7 +545,7 @@ function renderShipList(s) {
 function sdInit(s) {
   if (S.sd && S.sd.sid === s.id && !S.sdPick) return;
   const pick = S.sdPick && rows('출고').find(r => r.id === S.sdPick), last = pick || shipsOf(s.id)[0]; S.sdPick = '';
-  S.sd = { sid: s.id, shipId: last ? last.id : '', co: (last && last['명의']) || namesOf(s)[0] || companyOf(s) || '한인', cust: (last && last['고객사']) || '동우화인켐', F: JSON.parse(JSON.stringify(shipForm(last, s))) };
+  S.sd = { sid: s.id, shipId: last ? last.id : '', co: (last && last['명의']) || namesOf(s)[0] || companyOf(s) || '한인', cust: (last && last['고객사']) || s['고객사'] || '동우화인켐', F: JSON.parse(JSON.stringify(shipForm(last, s))) };
 }
 // 지금 [제출 서류] 탭의 성분(출고 성분) — MSDS·자진확인서 공통
 function sdComps() { return formComps(S.sd.F, S.cur, S.sd.cust); }
@@ -556,14 +557,17 @@ function renderDocsTab(s) {
   $('sd_note').innerHTML = S.detailNote ? `<div class="warn" style="margin:0 0 12px">${esc(S.detailNote)}</div>` : ''; S.detailNote = '';
   $('sd_ship').innerHTML = shipsOf(s.id).map(x => `<option value="${x.id}" ${x.id === S.sd.shipId ? 'selected' : ''}>${esc(shipDate(x))} ${esc(x['고객사'] || '')} · ${esc(formLabel(shipForm(x, s), s))}</option>`).join('') + `<option value="" ${!S.sd.shipId ? 'selected' : ''}>새 출고 (기록 없이 받기)</option>`;
   $('sd_co').innerHTML = N.map(c => `<option value="${esc(c)}" ${c === S.sd.co ? 'selected' : ''}>${esc(coFull(c))}</option>`).join('');
-  $('sd_cust').innerHTML = custs.map(c => `<option ${c === S.sd.cust ? 'selected' : ''}>${esc(c)}</option>`).join('');
+  { const reg = rows('고객사').map(x => x['회사명']).filter(Boolean), etc = S.sd.cust && !reg.includes(S.sd.cust);
+    $('sd_cust').innerHTML = reg.map(c => `<option value="${esc(c)}" ${c === S.sd.cust ? 'selected' : ''}>${esc(c)}</option>`).join('') + `<option value="${CUST_ETC}" ${etc ? 'selected' : ''}>직접 입력…</option>`;
+    $('sd_custIn').value = etc ? S.sd.cust : ''; $('sd_custIn').style.display = etc ? '' : 'none'; }
   seg('sd_형태', ['단일물질', '혼합물'], [S.sd.F.t === 'neat' ? '단일물질' : '혼합물'], 'radio');
   $('sd_date').value = S.today; $('sd_msg').textContent = '';
   sdFormRender();
 }
 window.sdPickShip = () => { const s = S.cur; S.sdPick = $('sd_ship').value; if (!S.sdPick) { S.sd.shipId = ''; renderDocsTab(s); return; } S.sd = null; renderDocsTab(s); };
 window.shipDocs = id => { S.sdPick = id; S.sd = null; setDTab('ship'); };
-window.sdChanged = () => { S.sd.co = $('sd_co').value; S.sd.cust = $('sd_cust').value; renderSdRows(); };
+window.sdChanged = () => { S.sd.co = $('sd_co').value; const v = $('sd_cust').value, inp = $('sd_custIn');
+  if (v === CUST_ETC) { inp.style.display = ''; S.sd.cust = inp.value.trim(); if (!S.sd.cust) inp.focus(); } else { inp.style.display = 'none'; S.sd.cust = v; } renderSdRows(); };
 window.sdFormRender = () => {
   const mix = segVal('sd_형태') === '혼합물', box = $('sd_형태칸');
   if (!mix) { S.sd.F = { t: 'neat' }; box.innerHTML = ''; box.style.display = 'none'; renderSdRows(); return; }
@@ -583,10 +587,11 @@ async function sdSyncShip() {
 function renderSdRows() {
   const s = S.cur, x = sdShip(), can = coDocs(x['명의']), need = defaultNeed(x['명의'], x['고객사']), ex = sampleEx(s.id, x['고객사']), valid = ex && ex.st.k === '유효';
   const co = coOf(x['명의']), lsForm = (co && co['MSDS양식'] === '엘에스켐') || (!co && x['명의'] === '엘에스켐'), cust = custOf(x['고객사']) || {};
-  const docs = SUB_DOCS.filter(d => can.includes(d));
+  const docs = SUB_DOCS.filter(d => can.includes(d) && (d === 'MSDS' || d === '경고표지' || need.includes(d))); // 고객사가 요구하지 않는 서류는 숨김, 경고표지는 MSDS를 만든 뒤 누구에게나
+  const made = msdsMade(s);
   const exTxt = ex ? `<span class="b ${ex.st.cls} dst">${esc(x['고객사'])} 신고면제 · ${ex.st.txt}</span>` : `<span class="b etc dst">${esc(x['고객사'])} 신고면제 기록 없음</span>`;
   const row = d => {
-    const off = !need.includes(d) ? ' off' : '', tip = off ? `title="${esc(x['고객사'])}에는 보통 필요 없음"` : '';
+    const off = !need.includes(d) && d !== '경고표지' ? ' off' : '', tip = off ? `title="${esc(x['고객사'])}에는 보통 필요 없음"` : '';
     if (d === '자진확인서') return `<div class="docrow${off}" ${tip}><b>자진확인서</b>${exTxt}${valid ? '' : '<span class="wmini">유효한 면제번호가 있어야 만들 수 있습니다</span>'}<span class="sp"></span><span class="msg" id="sm_self"></span>
         <button class="sm" onclick="toggleSelf()">편집</button>${FMTB.docx.map(([k, l]) => `<button class="sm ${k === 'orig' ? 'primary' : ''}" ${valid ? '' : 'disabled'} onclick="selfRun('${k}')">${l}</button>`).join('')}</div>
       <div class="f selfed" id="se_box" style="display:none">
@@ -595,8 +600,8 @@ function renderSdRows() {
         <div class="c6 hint">성분은 위 출고 성분(MSDS와 같음)으로 들어갑니다: ${esc(compSummary(sdComps()))}</div></div>`;
     if (d === '화학물질보증서') return `<div class="docrow${off}" ${tip}><b>화학물질 보증서</b><span class="b etc dst">삼성디스플레이 양식</span><span class="sp"></span><span class="msg" id="sm_sdc"></span>
         ${FMTB.xlsx.map(([k, l]) => `<button class="sm ${k === 'orig' ? 'primary' : ''}" onclick="sdcRun('${k}')">${l}</button>`).join('')}</div>`;
-    if (d === '경고표지') return `<div class="docrow${off}" ${tip}><b>경고표지</b><span class="b etc dst">90 × 60 mm</span><span class="sp"></span><span class="msg" id="sm_lbl"></span>
-        ${FMTB.xlsx.map(([k, l]) => `<button class="sm ${k === 'orig' ? 'primary' : ''}" onclick="labelRun('${k}')">${l}</button>`).join('')}</div>`;
+    if (d === '경고표지') return `<div class="docrow${off}" ${tip}><b>경고표지</b><span class="b etc dst">90 × 60 mm</span>${need.includes(d) ? '<span class="b info dst">필수</span>' : '<span class="b etc dst">요청 시</span>'}${made ? '' : '<span class="wmini">MSDS를 먼저 만드세요</span>'}<span class="sp"></span><span class="msg" id="sm_lbl"></span>
+        ${FMTB.xlsx.map(([k, l]) => `<button class="sm ${k === 'orig' ? 'primary' : ''}" ${made ? '' : 'disabled'} onclick="labelRun('${k}')">${l}</button>`).join('')}</div>`;
     return `<div class="docrow${off}" ${tip}><b>MSDS${lsForm ? ' (엘에스켐 양식)' : ''}</b><span class="sp"></span><button class="sm primary" onclick="goMsdsDocs()">작성</button></div>`;
   };
   $('sd_rows').innerHTML = (docs.length ? docs.map(row).join('') : `<div class="docrow"><span class="dash">${esc(x['명의'])}은(는) 작성할 제출 서류가 없습니다</span></div>`);
@@ -652,6 +657,17 @@ window.labelRun = async fk => {
 window.upForm = (key, inp) => { const f = inp.files && inp.files[0]; if (!f) return; busy(async () => {
   try { const b64 = await Docs.blobToB64(f); await call('saveFormFile', S.pw, key, b64, f.name); flash('pfMsg', '저장됨'); const e = $('pf_' + key); if (e) e.textContent = '올려 둠: ' + f.name; toast('양식을 저장했습니다. 새로고침하면 적용됩니다.'); }
   catch (e) { flash('pfMsg', errMsg(e), false); } inp.value = ''; }, '올리는 중…'); };
+// 고객사 고르기: 등록된 고객사는 목록에서 고르고(그 고객사의 필요서류가 [제출 서류]에 나옴), 그 밖의 회사는 '직접 입력'(MSDS만)
+const CUST_ETC = '__etc__';
+function custPickInit(id, val) {
+  const sel = $(id + '_sel'), inp = $(id), L = rows('고객사').map(c => c['회사명']).filter(Boolean), v = String(val || '').trim(), known = L.includes(v);
+  sel.innerHTML = '<option value="">(없음)</option>' + L.map(c => `<option value="${esc(c)}" ${c === v ? 'selected' : ''}>${esc(c)}</option>`).join('') + `<option value="${CUST_ETC}" ${v && !known ? 'selected' : ''}>직접 입력…</option>`;
+  inp.value = v; inp.style.display = v && !known ? '' : 'none';
+}
+window.custSelChanged = id => { const sel = $(id + '_sel'), inp = $(id);
+  if (sel.value === CUST_ETC) { inp.style.display = ''; if (rows('고객사').some(c => c['회사명'] === inp.value)) inp.value = ''; inp.focus(); }
+  else { inp.style.display = 'none'; inp.value = sel.value; } };
+function msdsMade(s) { return !!(s && (s['MSDS정보'] || rows('MSDS이력').some(h => h['제품명'] === s['제품명']))); }
 window.goMsdsDocs = async () => { const s = S.cur; try { await sdSyncShip(); } catch (e) { console.error(e); } msdsFromSample(s, Object.assign(sdShip(), { id: S.sd.shipId }), true); navTo('msds', s.id, 'ship'); };
 // 서류를 낸 뒤 기록으로 남기기(선택): 고른 출고 기록이 있으면 그 기록에 제출일을, 없으면 새 출고 기록
 window.recordSubmit = () => busy(async () => {
@@ -728,6 +744,7 @@ window.openForm = async id => {
   const s = S.editing || {};
   $('fTitle').textContent = S.editing ? `샘플 수정 — ${s['제품명']}` : '샘플 등록';
   ['제품명', '물질명', 'CAS', '고객사', '성상', '용도', '비고', 'MSDS번호'].forEach(k => $('f_' + k).value = s[k] || '');
+  custPickInit('f_고객사', s['고객사']);
   const N = coNames();
   seg('f_관리회사', [...N, '기타'], [s['관리회사'] || (N.includes(S.tab) ? S.tab : '한인')], 'radio', true);
   $('etcDl').innerHTML = etcNames().map(n => `<option value="${esc(n)}">`).join('');

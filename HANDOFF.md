@@ -127,3 +127,9 @@
 ## 데이터 넣는 경로 (중요)
 - 접속코드(CLAUDE_CODE)는 사용자가 따로 정한 값이라 모를 수 있음. 편집 비밀번호로 runBatchUi를 부르는 게 확실함: 내장 브라우저 앱 탭에서 callback 방식(위 '데이터 읽기'와 같음)으로 ['runBatchUi', JSON.stringify([pw, ops, apply]) ...]. 먼저 apply=false로 관리번호·경고 확인 후 true.
 - 구조로 샘플을 넣을 때는 물질명도 같이 넣을 것(claude_ops.js는 물질명을 만들지 않음).
+
+## v0.7.2 (2026-12-18)
+- 정렬: numAsc/numDesc(관리번호 오름·내림, 회사별 묶음 안), 예전 'num'도 오름차순으로 처리.
+- 고객사 선택: 샘플 폼 f_고객사_sel(등록 고객사 + '직접 입력…' → f_고객사 입력칸), custPickInit/custSelChanged. [제출 서류] sd_cust도 '직접 입력…' + sd_custIn. sdInit 기본 고객사 = 마지막 출고 → 샘플 고객사 → 동우.
+- [제출 서류] 행: 고객사 필요서류에 없는 서류는 숨김(MSDS는 항상). 경고표지는 msdsMade(s)(샘플 MSDS정보 또는 MSDS이력에 같은 제품명) 전에는 비활성, 필요서류면 '필수', 아니면 '요청 시'.
+- 데이터: 단량체 사전에 TFMB·DDM·ODA·6FDA·PMDA·BPDA·ODPA·NTDA·BPADA 추가(고분자 카드에 단량체 구조 표시는 monoView가 이미 함). 엘에스켐 출고사 대표·사업자번호 입력.
