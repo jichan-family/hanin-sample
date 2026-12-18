@@ -133,3 +133,4 @@
 - 고객사 선택: 샘플 폼 f_고객사_sel(등록 고객사 + '직접 입력…' → f_고객사 입력칸), custPickInit/custSelChanged. [제출 서류] sd_cust도 '직접 입력…' + sd_custIn. sdInit 기본 고객사 = 마지막 출고 → 샘플 고객사 → 동우.
 - [제출 서류] 행: 고객사 필요서류에 없는 서류는 숨김(MSDS는 항상). 경고표지는 msdsMade(s)(샘플 MSDS정보 또는 MSDS이력에 같은 제품명) 전에는 비활성, 필요서류면 '필수', 아니면 '요청 시'.
 - 데이터: 단량체 사전에 TFMB·DDM·ODA·6FDA·PMDA·BPDA·ODPA·NTDA·BPADA 추가(고분자 카드에 단량체 구조 표시는 monoView가 이미 함). 엘에스켐 출고사 대표·사업자번호 입력.
+- v0.7.3: [신고면제] 탭 S.exCo를 샘플마다 다시 정함(S.exCoSid). buildCasCert(v, mol, stamp, {noStruct}) — 제품명 줄을 물질명 위에 추가, 고분자/구조 없음이면 '2. 화학구조 정보'와 그림 문단을 지우고 3→2, 4→3.

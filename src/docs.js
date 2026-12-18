@@ -738,7 +738,22 @@ async function buildSelfCheck(v, stampB64, parts) {
   const T = await templates(), map = { ...v, 물질명: '', 면제번호: '', 수량: '', 함량: '' };
   return fillDocx(T.selfcheck, map, { 'word/media/image1.png': stampB64 ? b64ToBytes(stampB64) : null }, parts ? x => selfTables(x, parts) : null);
 }
-async function buildCasCert(v, mol, stampB64) { const T = await templates(); return fillDocx(T.cas, v, { 'word/media/image1.png': await structurePng(mol), 'word/media/stamp.png': stampB64 ? b64ToBytes(stampB64) : null }); }
+// opt.noStruct(고분자 등): '2. 화학구조 정보' 항목을 빼고 번호를 당김. 제품명 줄은 항상 물질명 위에 넣음
+async function buildCasCert(v, mol, stampB64, opt = {}) {
+  const T = await templates();
+  const pre = x => {
+    const P = x.match(/<w:p\b(?:(?!<w:p\b)[\s\S])*?<\/w:p>/g) || [], txt = p => (p.match(/<w:t[^>]*>([^<]*)<\/w:t>/g) || []).map(t => t.replace(/<[^>]+>/g, '')).join('');
+    const nameP = P.find(p => p.includes('{{물질명}}'));
+    if (nameP && v.제품명) x = x.replace(nameP, nameP.replace('화학물질명 : {{물질명}}', '제품명 : {{제품명}}') + nameP);
+    if (opt.noStruct) {
+      const i = P.findIndex(p => /2\. 화학구조 정보/.test(txt(p)));
+      if (i >= 0) { x = x.replace(P[i], ''); if (P[i + 1] && P[i + 1].includes('w:drawing')) x = x.replace(P[i + 1], ''); }
+      x = x.replace('<w:t>3. 확인 내용</w:t>', '<w:t>2. 확인 내용</w:t>').replace('<w:t>4. 제조사 확인</w:t>', '<w:t>3. 제조사 확인</w:t>');
+    }
+    return x;
+  };
+  return fillDocx(T.cas, v, { 'word/media/image1.png': opt.noStruct ? null : await structurePng(mol), 'word/media/stamp.png': stampB64 ? b64ToBytes(stampB64) : null }, pre);
+}
 
 // ---------- 삼성디스플레이 화학물질 보증서 (SDC Rev6.0 엑셀 양식 그대로, 칸 값만 바꿈) ----------
 // 1번 표: 화관법(환경공단 조회)·산안법(안전보건공단 조회)·위험물(MSDS 15번)은 자동, 자료원이 없는 칸은 '없음' + 확인 필요 목록

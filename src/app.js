@@ -464,7 +464,7 @@ function renderExTab(s) {
       <span style="flex:1"></span><span class="acts edit-only">${!e['면제번호'] && e['결과'] !== '비대상' ? `<label class="file" title="통지서 PDF를 읽어 이 기록에 채웁니다"><input type="file" accept=".pdf" style="display:none" onchange="exNoticeFor('${e.id}',this.files[0]);this.value=''"><span class="b info big">통지서 넣기</span></label>` : ''}<button class="sm" onclick="openEx('${e.id}')">상세</button><button class="sm danger" onclick="delExRow('${e.id}')">삭제</button></span></div>`; }).join('')
     : '<div class="exrow"><span class="dash">기록 없음</span></div>';
   const cos = coNames().filter(n => coDocs(n).some(d => EX_DOCS.includes(d)));
-  if (!S.exCo || !cos.includes(S.exCo)) S.exCo = (L[0] && L[0]['신청회사']) || (cos.includes(companyOf(s)) ? companyOf(s) : '한인');
+  if (S.exCoSid !== s.id || !S.exCo || !cos.includes(S.exCo)) { S.exCo = (L[0] && L[0]['신청회사']) || (cos.includes(companyOf(s)) ? companyOf(s) : '한인'); S.exCoSid = s.id; } // 샘플마다 다시 정함(앞 샘플의 회사가 남지 않게)
   const insts = rows('고객사').map(x => x['회사명']); const inst0 = (L[0] && L[0]['기관']) || '동우화인켐';
   $('xd_co').innerHTML = cos.map(c => `<option value="${esc(c)}" ${c === S.exCo ? 'selected' : ''}>${esc(coFull(c))}</option>`).join('');
   $('xd_inst').innerHTML = (insts.length ? insts : ['동우화인켐']).map(c => `<option ${c === inst0 ? 'selected' : ''}>${esc(c)}</option>`).join('');
@@ -499,8 +499,8 @@ window.exDocRun = async (k, fk) => {
       await Docs.deliver(await Docs.buildRnd(v, c['직인'] || (co === '한인' ? T.stamp : null)), `연구개발용 확인서_${String($('xd_date').value || S.today).replace(/-/g, '')}${inst !== '동우화인켐' ? '(' + Docs.safeName(inst) + ')' : ''}`, 'docx', fk);
     } else if (k === 'CAS미부여확인서') {
       if (!nm) throw new Error('물질명을 입력하세요.');
-      const v = { 물질명: nm, 회사명: c['회사명'] || co, 주소: c['주소'] || '', 사업자번호: c['사업자번호'] || '', 담당자: [c['부서'], c['담당자']].filter(Boolean).join(' '), 확인일: korDate($('xd_date').value || S.today), 대표: c['대표'] || '' };
-      await Docs.deliver(await Docs.buildCasCert(v, molOf(s), c['직인'] || (co === '한인' ? (await Docs.templates()).stamp : null)), docFile(s['제품명'], 'CAS미부여확인서'), 'docx', fk);
+      const v = { 제품명: s['제품명'] || '', 물질명: nm, 회사명: c['회사명'] || co, 주소: c['주소'] || '', 사업자번호: c['사업자번호'] || '', 담당자: [c['부서'], c['담당자']].filter(Boolean).join(' '), 확인일: korDate($('xd_date').value || S.today), 대표: c['대표'] || '' };
+      await Docs.deliver(await Docs.buildCasCert(v, molOf(s), c['직인'] || (co === '한인' ? (await Docs.templates()).stamp : null), { noStruct: kindsOf(s).includes('고분자') || !molOf(s) }), docFile(s['제품명'], 'CAS미부여확인서'), 'docx', fk);
     } else if (k === '물질식별정보') {
       if (!nm) throw new Error('물질명을 입력하세요.');
       const m = molOf(s), ci = chemInfo(m); Docs.download(await Docs.buildIdPng(m, ci.mw, nm, ci.formula), `${docFile(s['제품명'], '물질식별정보')}.png`);
