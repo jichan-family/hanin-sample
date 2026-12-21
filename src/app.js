@@ -1081,6 +1081,13 @@ async function noticeFill(f) {
     w.innerHTML = (msgs.length ? msgs.map(x => '⚠ ' + x).join('<br>') : '✓ 통지서 내용을 채웠습니다.') + '<br>확인하고 [저장]을 누르면 통지 완료로 바뀝니다.';
   } catch (e) { w.className = 'warn err'; w.textContent = '통지서를 읽지 못했습니다: ' + ((e && e.message) || e); }
 }
+// 기록 칸에 통지서 PDF 끌어다 놓기 (편집 모드에서만)
+const editingNow = () => document.body.classList.contains('editing');
+window.exDrag = (ev, box, on) => { if (!editingNow()) return; ev.preventDefault(); if (on) box.classList.add('drop'); else if (!box.contains(ev.relatedTarget)) box.classList.remove('drop'); };
+window.exDrop = (ev, box) => { ev.preventDefault(); box.classList.remove('drop'); if (!editingNow()) return;
+  const f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0]; if (!f) return;
+  if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') { flash('exDropMsg', 'PDF 파일만 넣을 수 있습니다', false); return; }
+  exNotice(f); };
 // 기록 칸에서 바로 통지서 넣기: 통지 대기 기록이 있으면 거기에, 없으면 새 기록
 window.exNotice = f => {
   if (!f) return;

@@ -138,3 +138,4 @@
 - 데이터: 엘에스켐-39~46 출고 제출형태 {t:sol,p:30,s:[NMP 70]}, 샘플 MSDS정보['엘에스켐|(30% NMP)'] 저장(2026-12-18 최초).
 - v0.7.5: 기본 정렬 S.sort='numDesc'(Index 선택 상자도 맨 위·selected).
 - v0.7.6: [신고면제] 탭 xd_cas(읽기 전용, 복사 버튼). 물질명 c4 + CAS c2.
+- v0.7.7: MSDS ① 제품 .f.fi(제목 왼쪽 가로 배치, 3줄: 제품명·양식 / 성상·색상·분자량 / 권고 용도), .ctbl th 가운데·padding 축소, #m_pane_* margin-top 16px. 기록 .acts gap 8 + 삭제 margin-left 10. exDrag/exDrop(편집 모드·PDF만, 놓을 때 안내 오버레이), 기록 칸 아래 안내문.

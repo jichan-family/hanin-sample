@@ -1,7 +1,7 @@
 {
-  "version": "v0.7.6",
-  "date": "2026-12-18",
-  "notes": "신고면제 탭 CAS 복사",
+  "version": "v0.7.7",
+  "date": "2026-12-21",
+  "notes": "MSDS 화면 배치, 기록 버튼 간격, 통지서 끌어다 놓기",
   "files": [
     {
       "name": "Code",
