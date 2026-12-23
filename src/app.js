@@ -668,7 +668,7 @@ window.labelRun = async fk => {
   } catch (e) { job.done(false, errMsg(e)); }
 };
 window.upForm = (key, inp) => { const f = inp.files && inp.files[0]; if (!f) return; busy(async () => {
-  try { const b64 = await Docs.blobToB64(f); await call('saveFormFile', S.pw, key, b64, f.name); flash('pfMsg', '저장됨'); const e = $('pf_' + key); if (e) e.textContent = '올려 둠: ' + f.name; toast('양식을 저장했습니다. 새로고침하면 적용됩니다.'); }
+  try { const b64 = await Docs.blobToB64(f); await call('saveFormFile', S.pw, key, b64, f.name); flash('pfMsg', '저장됨'); const e = $('pf_' + key); if (e) e.textContent = '올려 둠: ' + f.name; Docs.resetTemplates(); toast('양식을 저장했습니다. 바로 쓸 수 있습니다.'); }
   catch (e) { flash('pfMsg', errMsg(e), false); } inp.value = ''; }, '올리는 중…'); };
 // 고객사 고르기: 등록된 고객사는 목록에서 고르고(그 고객사의 필요서류가 [제출 서류]에 나옴), 그 밖의 회사는 '직접 입력'(MSDS만)
 const CUST_ETC = '__etc__';

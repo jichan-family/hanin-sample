@@ -15,6 +15,7 @@ function loadScript(key) {
 }
 let tplPromise = null;
 function templates() { if (!tplPromise) tplPromise = window.serverCall('getTemplates'); return tplPromise; }
+function resetTemplates() { tplPromise = null; } // 양식을 새로 올렸을 때 다시 받기
 const b64ToBytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
 function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
 const ymd = d => (d || new Date()).toISOString ? new Date(d || Date.now()).toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' }) : d;
@@ -780,7 +781,8 @@ function sdcSa(c) { // 산안법 문구 (안전보건공단 조회 → 성분 �
 }
 async function buildSdcGuarantee(v, comps0, stampB64) {
   // v: {회사명, 제품명, 날짜(yy.mm.dd), 사업자번호, 주소}  stampB64: null이면 양식의 직인 그대로, ''이면 직인 지움
-  await loadScript('jszip'); const T = await templates(); if (!T.sdcGuar) throw new Error('삼성디스플레이 보증서 양식이 아직 없습니다. 설정 → 기타 → 고객사 양식에서 보증서 엑셀 파일을 올려 주세요.');
+  await loadScript('jszip'); let T = await templates(); if (!T.sdcGuar) { resetTemplates(); T = await templates(); } // 이 화면을 연 뒤에 올렸을 수 있음
+  if (!T.sdcGuar) throw new Error('삼성디스플레이 보증서 양식이 아직 없습니다. 설정 → 기타 → 고객사 양식에서 보증서 엑셀 파일을 올려 주세요.');
   const zip = await JSZip.loadAsync(b64ToBytes(T.sdcGuar));
   const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main', PATH = 'xl/worksheets/sheet1.xml';
   const doc = new DOMParser().parseFromString(await zip.file(PATH).async('string'), 'application/xml'), sd = doc.getElementsByTagName('sheetData')[0];
@@ -927,5 +929,5 @@ async function readNotice(file) {
   };
 }
 
-window.Docs = { hOf, setDict, setKe, keLaw, selfParts, compData, findComp, toComps, BASE_COMPS, templates, buildRnd, buildIdPng, deliver, blobToB64, SOLV, SOLV_ORDER, classify, msdsContent, buildMsdsXlsx, buildMonomerXlsx, buildSelfCheck, buildCasCert, buildSdcGuarantee, buildLabel, readNotice, download, safeName, ymd, loadScript };
+window.Docs = { resetTemplates, hOf, setDict, setKe, keLaw, selfParts, compData, findComp, toComps, BASE_COMPS, templates, buildRnd, buildIdPng, deliver, blobToB64, SOLV, SOLV_ORDER, classify, msdsContent, buildMsdsXlsx, buildMonomerXlsx, buildSelfCheck, buildCasCert, buildSdcGuarantee, buildLabel, readNotice, download, safeName, ymd, loadScript };
 })();
