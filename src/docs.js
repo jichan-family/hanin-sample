@@ -879,25 +879,26 @@ async function buildLabel(inp, company, logoB64) {
   const hTxt = C.h.length ? C.h.map(h => `${h} ${H[h]}`).join(' / ')
     : unclassified ? '본 제품은 산업안전보건법 제104조에 따른 분류기준에 따라 분류되지 않음.'
     : `유해성 시험 자료가 없어 분류하지 못함(${(M.nodataNames || []).join(', ')}) — 취급 시 주의할 것.`;
-  put('B4', { richText: [gap, { text: '유해·위험문구\n', font: { ...F, size: 7, bold: true } }, { text: hTxt, font: F }] });
+  put('B4', { richText: [gap, { text: '유해·위험문구\n', font: { ...F, size: 7, bold: true } }, { text: hTxt, font: F }] }, { indent: 1 });
   const allP = [...C.p.예방, ...C.p.대응, ...C.p.저장, ...C.p.폐기];
   let pTxt = '', more = false;
   if (!allP.length) pTxt = unclassified ? '본 제품은 분류되지 않으므로 해당 없음. 물질안전보건자료(MSDS)를 참고하여 취급할 것.' : '보호장갑·보안경을 착용하고 환기가 잘 되는 곳에서 취급할 것. 자세한 내용은 물질안전보건자료(MSDS) 참조.';
   else { const out = []; for (const p of allP) { const t = `${p} ${P[p]}`; if ([...out, t].join(' / ').length > 170) { more = true; break; } out.push(t); } pTxt = out.join(' / ') + (more ? ' / 그 밖의 예방조치문구는 물질안전보건자료(MSDS) 참조' : ''); }
-  put('B5', { richText: [gap, { text: '예방조치문구\n', font: { ...F, size: 7, bold: true } }, { text: pTxt, font: F }] });
+  put('B5', { richText: [gap, { text: '예방조치문구\n', font: { ...F, size: 7, bold: true } }, { text: pTxt, font: F }] }, { indent: 1 });
   // 공급사: 로고(세로형) + 3줄
   if (logoB64) { const [lw, lh] = pngWH(logoB64), h = 26, w = Math.round(h * lw / lh), boxW = Math.round(9 * 7 + 5), boxH = Math.round(29.1 * 96 / 72);
     const id = wb.addImage({ base64: 'data:image/png;base64,' + logoB64, extension: 'png' }); ws.addImage(id, { tl: { nativeCol: 1, nativeColOff: Math.max(0, Math.round((boxW - w) / 2)) * 9525, nativeRow: 5, nativeRowOff: Math.max(2, Math.round((boxH - h) / 2) - 2) * 9525 }, ext: { width: w, height: h }, editAs: 'oneCell' }); }
   else put('B6', company.회사명 || '', { font: { bold: true }, v: 'middle', h: 'center' });
   const sup = { font: { size: 6 }, v: 'middle', wrap: false, shrink: true, indent: 1 };
   put('C6', `공급사 : ${company.회사명 || ''}`, sup); put('C7', `주소 : ${company.주소 || ''}`, sup); put('C8', `연락처 : ${company.전화 || ''}`, sup);
-  // 테두리: 바깥 굵게, 칸 사이는 가는 선 한 번만(아래쪽에만)
-  const rowsSep = { 2: true, 3: true, 4: true, 5: true };
-  for (let r = 2; r <= 8; r++) for (let c = 2; c <= 4; c++) {
-    const b = {}; if (r === 2) b.top = med; if (r === 8) b.bottom = med; else if (rowsSep[r]) b.bottom = thin;
-    if (c === 2) b.left = med; if (c === 4) b.right = med;
-    if (r === 3 && c === 4) b.left = thin; if (r >= 6 && c === 3) b.left = thin;
-    ws.getCell(r, c).border = b; }
+  // 테두리: 병합 칸은 모든 칸이 같은 서식을 쓰므로(ExcelJS) 병합 영역마다 네 변을 한 번에 지정. 바깥 굵게, 칸 사이 가는 선
+  const R = (addr, b) => { const [a, z] = addr.split(':'), A = ws.getCell(a), Z = ws.getCell(z || a);
+    for (let r = A.row; r <= Z.row; r++) for (let c = A.col; c <= Z.col; c++) ws.getCell(r, c).border = b; };
+  R('B2:D2', { top: med, left: med, right: med, bottom: thin });
+  R('B3:C3', { left: med, right: thin, bottom: thin }); R('D3', { left: thin, right: med, bottom: thin });
+  R('B4:D4', { left: med, right: med, bottom: thin }); R('B5:D5', { left: med, right: med, bottom: thin });
+  R('B6:B8', { left: med, right: thin, bottom: med });
+  R('C6:D6', { left: thin, right: med }); R('C7:D7', { left: thin, right: med }); R('C8:D8', { left: thin, right: med, bottom: med });
   const buf = await wb.xlsx.writeBuffer();
   return { blob: new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), flags: M.flags || [] };
 }
