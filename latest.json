@@ -1,7 +1,7 @@
 {
-  "version": "v0.7.16",
+  "version": "v0.7.17",
   "date": "2026-12-23",
-  "notes": "MSDS 목록으로 버튼",
+  "notes": "샘플로 돌아가기 위치",
   "files": [
     {
       "name": "Code",
