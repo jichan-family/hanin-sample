@@ -864,13 +864,13 @@ async function buildLabel(inp, company, logoB64) {
   const ws = wb.addWorksheet('경고표지', { views: [{ showGridLines: false }], pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: false, scale: 100, margins: { left: 0.4, right: 0.4, top: 0.4, bottom: 0.4, header: 0, footer: 0 }, printArea: 'A1:E9' } });
   ws.columns = [{ width: 1.5 }, { width: 9 }, { width: 19 }, { width: 19 }, { width: 1.5 }]; // B:D ≈ 90 mm
   const ht = [6, 20, 29, 36, 56, 9.7, 9.7, 9.7, 6]; ht.forEach((h, i) => ws.getRow(i + 1).height = h); // 2~8줄 ≈ 170 pt(60 mm)
-  const F = { name: '맑은 고딕', size: 6.5 }, thin = { style: 'thin', color: { argb: 'FF000000' } }, med = { style: 'medium', color: { argb: 'FF000000' } };
+  const F = { name: '맑은 고딕', size: 6.5 }, thin = { style: 'thin', color: { argb: 'FF8C8C8C' } }, med = { style: 'medium', color: { argb: 'FF000000' } }; // 안쪽 선: 가장 가는 실선(thin)을 회색으로 — hair(극세선)는 PDF 변환에서 점선이 될 수 있음
   const put = (addr, v, o = {}) => { const c = ws.getCell(addr); c.value = v; c.font = { ...F, ...(o.font || {}) }; c.alignment = { vertical: o.v || 'top', horizontal: o.h || 'left', wrapText: o.wrap !== false, indent: o.indent || 0, shrinkToFit: !!o.shrink }; return c; };
   ws.mergeCells('B2:D2'); put('B2', inp.제품명 || '', { font: { size: 12, bold: true }, v: 'middle', h: 'center' });
   ws.mergeCells('B3:C3'); ws.mergeCells('B4:D4'); ws.mergeCells('B5:D5'); ws.mergeCells('B6:B8'); ['C6:D6', 'C7:D7', 'C8:D8'].forEach(r => ws.mergeCells(r));
   // 그림문자 + 신호어
-  const pics = C.pic || [], sz = 33;
-  if (pics.length) pics.slice(0, 5).forEach((g, i) => { if (!T.ghs || !T.ghs[g]) return; const id = wb.addImage({ base64: 'data:image/png;base64,' + T.ghs[g], extension: 'png' }); ws.addImage(id, { tl: { nativeCol: 1, nativeColOff: (4 + i * (sz + 2)) * 9525, nativeRow: 2, nativeRowOff: 2 * 9525 }, ext: { width: sz, height: sz }, editAs: 'oneCell' }); });
+  const pics = C.pic || [], sz = 31;
+  if (pics.length) pics.slice(0, 5).forEach((g, i) => { if (!T.ghs || !T.ghs[g]) return; const id = wb.addImage({ base64: 'data:image/png;base64,' + T.ghs[g], extension: 'png' }); ws.addImage(id, { tl: { nativeCol: 1, nativeColOff: (8 + i * (sz + 3)) * 9525, nativeRow: 2, nativeRowOff: 4 * 9525 }, ext: { width: sz, height: sz }, editAs: 'oneCell' }); });
   else put('B3', M.noData ? '그림문자: 자료없음' : '그림문자: 해당없음', { v: 'middle', indent: 1 });
   put('D3', C.signal ? `신호어: ${C.signal}` : `신호어: ${M.noData ? '자료없음' : '해당없음'}`, { font: { size: 11, bold: true, color: { argb: C.signal === '위험' ? 'FFC00000' : 'FF000000' } }, v: 'middle', h: 'center' });
   // 문구 칸: 맨 위에 작은 빈 줄을 넣어 위 테두리와 띄움
