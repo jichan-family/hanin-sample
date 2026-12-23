@@ -7,6 +7,7 @@ const LIBS = {
   pdfworker: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js',
   pdfcmaps: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/',
   rdkit: 'https://cdn.jsdelivr.net/npm/@rdkit/rdkit@2026.9.3/dist/RDKit_minimal.js',
+  pdflib: 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js',
 };
 const loaded = {};
 function loadScript(key) {
@@ -662,10 +663,28 @@ async function pdfFonts(blob, ext) {
   for (const p of files) { let t = await zip.file(p).async('string'); t = t.replace(/((?:w:ascii|w:hAnsi|w:eastAsia|w:cs|w:name|typeface)="|<(?:name|rFont) val=")([^"]*)"/g, (m, a, f) => a + swap(f) + '"'); zip.file(p, t); }
   return zip.generateAsync({ type: 'blob' });
 }
+// 엑셀 첫 시트에 수동 페이지 나누기가 있으면 쪽 범위 [[r1, r2, c1, c2], …] (0부터, 끝은 빼고) — 인쇄 영역 기준
+async function xlsxPages(blob) {
+  await loadScript('jszip'); const zip = await JSZip.loadAsync(blob), sh = await zip.file('xl/worksheets/sheet1.xml').async('string');
+  const brk = [...(sh.match(/<rowBreaks[\s\S]*?<\/rowBreaks>/) || [''])[0].matchAll(/<brk id="(\d+)"/g)].map(m => +m[1]); if (!brk.length) return null;
+  const wb = zip.file('xl/workbook.xml') ? await zip.file('xl/workbook.xml').async('string') : '';
+  const pa = (wb.match(/_xlnm\.Print_Area"[^>]*>[^<]*?\$([A-Z]+)\$(\d+):\$([A-Z]+)\$(\d+)/) || sh.match(/<dimension ref="()()([A-Z]+)(\d+)"/) || []);
+  const colN = c => [...c].reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0);
+  const lastCol = pa[3] ? colN(pa[3]) : 26, lastRow = pa[4] ? +pa[4] : Math.max(...[...sh.matchAll(/<row r="(\d+)"/g)].map(m => +m[1]));
+  const cuts = [0, ...brk.filter(b => b > 0 && b < lastRow), lastRow];
+  return cuts.slice(1).map((r2, i) => [cuts[i], r2, 0, lastCol]);
+}
 async function deliver(blob, base, ext, fmt, opt) {
   if (fmt !== 'pdf') download(blob, base + '.' + ext);
   if (fmt === 'pdf' || fmt === 'both') {
     const pb = (ext === 'docx' || ext === 'xlsx') ? await pdfFonts(blob, ext).catch(() => blob) : blob;
+    const pages = ext === 'xlsx' ? await xlsxPages(pb).catch(() => null) : null;
+    if (pages) { // 엑셀의 페이지 나누기를 구글 변환이 무시하므로, 쪽마다 따로 변환해서 합침
+      const list = await window.serverCall('toPdf', await blobToB64(pb), ext, base, Object.assign({}, opt || {}, { pages }));
+      await loadScript('pdflib'); const out = await PDFLib.PDFDocument.create();
+      for (const b of list) { const d = await PDFLib.PDFDocument.load(b64ToBytes(b)); (await out.copyPages(d, d.getPageIndices())).forEach(p => out.addPage(p)); }
+      download(new Blob([await out.save()], { type: 'application/pdf' }), base + '.pdf'); return;
+    }
     const b64 = await window.serverCall('toPdf', await blobToB64(pb), ext, base, opt || null);
     download(new Blob([b64ToBytes(b64)], { type: 'application/pdf' }), base + '.pdf');
   }
