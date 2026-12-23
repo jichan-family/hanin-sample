@@ -854,41 +854,49 @@ async function buildSdcGuarantee(v, comps0, stampB64) {
 }
 
 // ---------- 경고표지 (125 mL 날젠병용, 가로 90 × 세로 60 mm) ----------
+// 레이아웃: 제목 / 그림문자+신호어 / 유해·위험문구 / 예방조치문구 / 로고+공급사(3줄). 바깥 굵은 선, 안쪽 가는 선(한 번만), 둘레에 여백 칸을 둬서 PDF에서 테두리가 잘리지 않게
+function pngWH(b64) { try { const b = atob(String(b64).slice(0, 44)); const n = i => (b.charCodeAt(i) << 24 | b.charCodeAt(i + 1) << 16 | b.charCodeAt(i + 2) << 8 | b.charCodeAt(i + 3)) >>> 0; return [n(16), n(20)]; } catch (e) { return [825, 135]; } }
 async function buildLabel(inp, company, logoB64) {
   await loadScript('exceljs'); const T = await templates();
   const M = msdsContent(inp, company), C = M.C;
   const wb = new ExcelJS.Workbook();
-  const ws = wb.addWorksheet('경고표지', { views: [{ showGridLines: false }], pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: false, scale: 100, margins: { left: 0.4, right: 0.4, top: 0.4, bottom: 0.4, header: 0, footer: 0 }, printArea: 'B2:D6' } });
-  ws.columns = [{ width: 1 }, { width: 13 }, { width: 17 }, { width: 18 }]; // B:D ≈ 90 mm
-  const ht = [4, 22, 36, 30, 52, 30]; ht.forEach((h, i) => ws.getRow(i + 1).height = h); // 2~6줄 합 170 pt ≈ 60 mm
+  const ws = wb.addWorksheet('경고표지', { views: [{ showGridLines: false }], pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: false, scale: 100, margins: { left: 0.4, right: 0.4, top: 0.4, bottom: 0.4, header: 0, footer: 0 }, printArea: 'A1:E9' } });
+  ws.columns = [{ width: 1.5 }, { width: 9 }, { width: 19 }, { width: 19 }, { width: 1.5 }]; // B:D ≈ 90 mm
+  const ht = [6, 20, 29, 36, 56, 9.7, 9.7, 9.7, 6]; ht.forEach((h, i) => ws.getRow(i + 1).height = h); // 2~8줄 ≈ 170 pt(60 mm)
   const F = { name: '맑은 고딕', size: 6.5 }, thin = { style: 'thin', color: { argb: 'FF000000' } }, med = { style: 'medium', color: { argb: 'FF000000' } };
-  const put = (addr, v, o = {}) => { const c = ws.getCell(addr); c.value = v; c.font = { ...F, ...(o.font || {}) }; c.alignment = { vertical: o.v || 'top', horizontal: o.h || 'left', wrapText: true, indent: o.indent || 0 }; return c; };
+  const put = (addr, v, o = {}) => { const c = ws.getCell(addr); c.value = v; c.font = { ...F, ...(o.font || {}) }; c.alignment = { vertical: o.v || 'top', horizontal: o.h || 'left', wrapText: o.wrap !== false, indent: o.indent || 0, shrinkToFit: !!o.shrink }; return c; };
   ws.mergeCells('B2:D2'); put('B2', inp.제품명 || '', { font: { size: 12, bold: true }, v: 'middle', h: 'center' });
+  ws.mergeCells('B3:C3'); ws.mergeCells('B4:D4'); ws.mergeCells('B5:D5'); ws.mergeCells('B6:B8'); ['C6:D6', 'C7:D7', 'C8:D8'].forEach(r => ws.mergeCells(r));
   // 그림문자 + 신호어
-  ws.mergeCells('B3:C3'); ws.mergeCells('B4:D4'); ws.mergeCells('B5:D5'); ws.mergeCells('C6:D6');
-  const pics = C.pic || [], sz = 44;
-  if (pics.length) pics.slice(0, 5).forEach((g, i) => { if (!T.ghs || !T.ghs[g]) return; const id = wb.addImage({ base64: 'data:image/png;base64,' + T.ghs[g], extension: 'png' }); ws.addImage(id, { tl: { nativeCol: 1, nativeColOff: (3 + i * (sz + 2)) * 9525, nativeRow: 2, nativeRowOff: 2 * 9525 }, ext: { width: sz, height: sz }, editAs: 'oneCell' }); });
+  const pics = C.pic || [], sz = 33;
+  if (pics.length) pics.slice(0, 5).forEach((g, i) => { if (!T.ghs || !T.ghs[g]) return; const id = wb.addImage({ base64: 'data:image/png;base64,' + T.ghs[g], extension: 'png' }); ws.addImage(id, { tl: { nativeCol: 1, nativeColOff: (4 + i * (sz + 2)) * 9525, nativeRow: 2, nativeRowOff: 2 * 9525 }, ext: { width: sz, height: sz }, editAs: 'oneCell' }); });
   else put('B3', M.noData ? '그림문자: 자료없음' : '그림문자: 해당없음', { v: 'middle', indent: 1 });
-  put('D3', C.signal ? `신호어: ${C.signal}` : `신호어: ${M.noData ? '자료없음' : '해당없음'}`, { font: { size: 10, bold: true, color: { argb: C.signal === '위험' ? 'FFC00000' : 'FF000000' } }, v: 'middle', h: 'center' });
-  // 유해·위험문구
+  put('D3', C.signal ? `신호어: ${C.signal}` : `신호어: ${M.noData ? '자료없음' : '해당없음'}`, { font: { size: 11, bold: true, color: { argb: C.signal === '위험' ? 'FFC00000' : 'FF000000' } }, v: 'middle', h: 'center' });
+  // 문구 칸: 맨 위에 작은 빈 줄을 넣어 위 테두리와 띄움
+  const gap = { text: '\n', font: { ...F, size: 3 } };
   const unclassified = !C.cls.length && !M.noData;
   const hTxt = C.h.length ? C.h.map(h => `${h} ${H[h]}`).join(' / ')
     : unclassified ? '본 제품은 산업안전보건법 제104조에 따른 분류기준에 따라 분류되지 않음.'
     : `유해성 시험 자료가 없어 분류하지 못함(${(M.nodataNames || []).join(', ')}) — 취급 시 주의할 것.`;
-  put('B4', { richText: [{ text: '유해·위험문구\n', font: { ...F, bold: true } }, { text: hTxt, font: F }] }, { indent: 0 });
-  // 예방조치문구 (길면 앞부분만 + MSDS 참조)
+  put('B4', { richText: [gap, { text: '유해·위험문구\n', font: { ...F, size: 7, bold: true } }, { text: hTxt, font: F }] });
   const allP = [...C.p.예방, ...C.p.대응, ...C.p.저장, ...C.p.폐기];
   let pTxt = '', more = false;
   if (!allP.length) pTxt = unclassified ? '본 제품은 분류되지 않으므로 해당 없음. 물질안전보건자료(MSDS)를 참고하여 취급할 것.' : '보호장갑·보안경을 착용하고 환기가 잘 되는 곳에서 취급할 것. 자세한 내용은 물질안전보건자료(MSDS) 참조.';
   else { const out = []; for (const p of allP) { const t = `${p} ${P[p]}`; if ([...out, t].join(' / ').length > 170) { more = true; break; } out.push(t); } pTxt = out.join(' / ') + (more ? ' / 그 밖의 예방조치문구는 물질안전보건자료(MSDS) 참조' : ''); }
-  put('B5', { richText: [{ text: '예방조치문구\n', font: { ...F, bold: true } }, { text: pTxt, font: { ...F, size: 6 } }] });
-  // 공급사
-  if (logoB64) { const id = wb.addImage({ base64: 'data:image/png;base64,' + logoB64, extension: 'png' }); const w = 84, h = Math.round(w * 135 / 825); ws.addImage(id, { tl: { nativeCol: 1, nativeColOff: 4 * 9525, nativeRow: 5, nativeRowOff: Math.round((26 * 96 / 72 - h) / 2) * 9525 }, ext: { width: w, height: h }, editAs: 'oneCell' }); }
-  else put('B6', company.회사명 || '', { font: { bold: true }, v: 'middle' });
-  put('C6', `공급사 : ${company.회사명 || ''}\n주   소 : ${company.주소 || ''}\n연락처 : ${company.전화 || ''}`, { font: { size: 6 }, v: 'middle' });
-  // 테두리: 바깥 굵게, 칸 사이 가늘게
-  for (let r = 2; r <= 6; r++) for (let c = 2; c <= 4; c++) ws.getCell(r, c).border = { top: r === 2 ? med : thin, bottom: r === 6 ? med : thin, left: c === 2 ? med : undefined, right: c === 4 ? med : undefined };
-  ws.getCell('C3').border = { ...ws.getCell('C3').border }; ws.getCell('D3').border = { ...ws.getCell('D3').border, left: thin };
+  put('B5', { richText: [gap, { text: '예방조치문구\n', font: { ...F, size: 7, bold: true } }, { text: pTxt, font: F }] });
+  // 공급사: 로고(세로형) + 3줄
+  if (logoB64) { const [lw, lh] = pngWH(logoB64), h = 26, w = Math.round(h * lw / lh), boxW = Math.round(9 * 7 + 5), boxH = Math.round(29.1 * 96 / 72);
+    const id = wb.addImage({ base64: 'data:image/png;base64,' + logoB64, extension: 'png' }); ws.addImage(id, { tl: { nativeCol: 1, nativeColOff: Math.max(0, Math.round((boxW - w) / 2)) * 9525, nativeRow: 5, nativeRowOff: Math.max(2, Math.round((boxH - h) / 2) - 2) * 9525 }, ext: { width: w, height: h }, editAs: 'oneCell' }); }
+  else put('B6', company.회사명 || '', { font: { bold: true }, v: 'middle', h: 'center' });
+  const sup = { font: { size: 6 }, v: 'middle', wrap: false, shrink: true, indent: 1 };
+  put('C6', `공급사 : ${company.회사명 || ''}`, sup); put('C7', `주소 : ${company.주소 || ''}`, sup); put('C8', `연락처 : ${company.전화 || ''}`, sup);
+  // 테두리: 바깥 굵게, 칸 사이는 가는 선 한 번만(아래쪽에만)
+  const rowsSep = { 2: true, 3: true, 4: true, 5: true };
+  for (let r = 2; r <= 8; r++) for (let c = 2; c <= 4; c++) {
+    const b = {}; if (r === 2) b.top = med; if (r === 8) b.bottom = med; else if (rowsSep[r]) b.bottom = thin;
+    if (c === 2) b.left = med; if (c === 4) b.right = med;
+    if (r === 3 && c === 4) b.left = thin; if (r >= 6 && c === 3) b.left = thin;
+    ws.getCell(r, c).border = b; }
   const buf = await wb.xlsx.writeBuffer();
   return { blob: new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), flags: M.flags || [] };
 }

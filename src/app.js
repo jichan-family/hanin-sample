@@ -649,7 +649,7 @@ window.labelRun = async fk => {
   try {
     await keEnsure(comps); Docs.setKe(S.keCache);
     const T = await Docs.templates(), ci = { 회사명: co['회사명'] || coFull(S.sd.co), 주소: co['주소'] || '', 전화: co['전화'] || '' };
-    const { blob } = await Docs.buildLabel({ 제품명: s['제품명'], 성분: comps, 성상: s['성상'] || '' }, ci, S.sd.co === '한인' ? T.logoHanin : null);
+    const { blob } = await Docs.buildLabel({ 제품명: s['제품명'], 성분: comps, 성상: s['성상'] || '' }, ci, S.sd.co === '한인' ? (T.logoHaninV || T.logoHanin) : null);
     await Docs.deliver(blob, docFile(s['제품명'], '경고표지'), 'xlsx', fk, { actual: true }); job.done();
     try { await sdSyncShip(); } catch (e) { console.error(e); }
   } catch (e) { job.done(false, errMsg(e)); }
