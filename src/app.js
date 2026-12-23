@@ -1064,7 +1064,7 @@ const EX_KEYS = ['신청일', '통지일', '면제번호', '통지물질명', '�
 const exResVal = v => v === '대상' ? '' : (v || '');
 window.exResChanged = () => { const v = $('e_결과').value; $('e_kebox').style.display = v === '기존물질' ? '' : 'none'; $('e_nobox').style.display = v ? 'none' : ''; };
 window.openEx = (id, notice) => {
-  const s = S.cur, e = id ? rows('신고면제').find(r => r.id === id) : { 신청일: S.today, 기관: '동우화인켐', 신청회사: S.exCo || '한인' };
+  const s = S.cur, e = id ? rows('신고면제').find(r => r.id === id) : { 신청일: S.today, 기관: custOf(s['고객사']) ? s['고객사'] : '동우화인켐', 신청회사: S.exCo || '한인' }; // 새 기록의 기관은 샘플 고객사(거래처에 있으면)
   S.exRec = e; $('eTitle').textContent = `신고면제 — ${s['제품명']}`;
   EX_KEYS.forEach(k => $('e_' + k).value = k === '결과' ? exResVal(e[k]) : (e[k] || '')); exResChanged();
   const insts = [...new Set([...rows('고객사').map(c => c['회사명']), e['기관'] || '동우화인켐'])];
