@@ -141,3 +141,4 @@
 - v0.7.7: MSDS ① 제품 .f.fi(제목 왼쪽 가로 배치, 3줄: 제품명·양식 / 성상·색상·분자량 / 권고 용도), .ctbl th 가운데·padding 축소, #m_pane_* margin-top 16px. 기록 .acts gap 8 + 삭제 margin-left 10. exDrag/exDrop(편집 모드·PDF만, 놓을 때 안내 오버레이), 기록 칸 아래 안내문.
 - v0.7.8: 경고표지 buildLabel 개편 — A·E열/1·9행 여백(print area A1:E9, 테두리 잘림 방지), 행 높이 [6,20,29,36,56,9.7×3,6], 그림문자 33px, 공급사 3줄(C6:D8, 6pt, shrink) + 세로형 로고 T.logoHaninV(B6:B8), 안쪽 선은 아래쪽 thin 한 번만, 문구 칸 맨 위 3pt 빈 줄.
 - v0.7.9: 신고면제 결과 select(e_결과: ''/기존물질/비대상) + 고유번호 칸(TABLES 신고면제에 '고유번호' 추가). exState 기존물질 → k '기존'(ok, '기존물질 · 면제 불필요 (KE-…)'), sampleEx·출고 만료 경고에서 유효처럼 취급, 자진확인서는 '기존물질이라 필요 없음'. readNotice: '기존화학물질' + KE-번호면 결과 기존물질·고유번호.
+- v0.7.10: H361fd·H413 문구/순서/P/그림문자, classify 만성 구분4(chronic:4, 1+2+3+4 합 ≥25%), 사전 폼 수생 만성 구분4. 성분사전에 1-Ethylnaphthalene·3-Ethylbiphenyl·Diisopropylbiphenyl 등록(Soland-05 872492-20-1은 공개 자료 없어 미등록 → 자료없음).

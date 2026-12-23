@@ -1606,7 +1606,7 @@ window.dictOpen = (id, ctId, rowI) => {
       <div class="c2"><label>눈 손상성/자극성</label>${sel('eye', [['', '해당없음'], ['1', '구분1 (H318)'], ['2', '구분2 (H319)']], k.eye)}</div>
       <div class="c2"><label>피부 과민성</label>${sel('sens', [['', '해당없음'], ['1', '구분1 (H317)']], k.sens ? '1' : '')}</div>
       <div class="c2"><label>수생 급성 구분1 M 인자</label>${inp('acute', k.acute, '해당 없으면 비움 (보통 1)')}</div>
-      <div class="c2"><label>수생 만성</label>${sel('chronic', [['', '해당없음'], ['1', '구분1 (H410)'], ['2', '구분2 (H411)'], ['3', '구분3 (H412)']], k.chronic)}</div>
+      <div class="c2"><label>수생 만성</label>${sel('chronic', [['', '해당없음'], ['1', '구분1 (H410)'], ['2', '구분2 (H411)'], ['3', '구분3 (H412)'], ['4', '구분4 (H413)']], k.chronic)}</div>
       <div class="c2"><label>만성 구분1 M 인자</label>${inp('chronicM', k.chronicM, '보통 1')}</div>
       <div class="c2"><label>발암성 구분2</label>${sel('carc', [['', '해당없음'], ['1', '해당 (H351)']], k.carc ? '1' : '')}</div>
       <div class="c2"><label>산화성</label>${sel('ox', [['', '해당없음'], ['1', '산화성 있음(확인 표시)']], k.ox ? '1' : '')}</div>
