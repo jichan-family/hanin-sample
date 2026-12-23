@@ -297,6 +297,7 @@ const exOf = (sid, inst) => rows('신고면제').filter(e => e['샘플id'] === s
 const shipDate = x => x['출고일'] || x['서류제출일'] || x['요청일'] || String(x['등록일'] || '').slice(0, 10);
 const shipsOf = sid => rows('출고').filter(e => e['샘플id'] === sid).sort((a, b) => shipDate(b).localeCompare(shipDate(a)) || String(b['등록일'] || '').localeCompare(String(a['등록일'] || '')));
 function exState(e) {
+  if (e['결과'] === '기존물질') return { k: '기존', cls: 'ok', txt: `기존물질 · 면제 불필요${e['고유번호'] ? ` (${e['고유번호']})` : ''}` };
   if (e['결과'] === '비대상') return { k: '반려', cls: 'bad', txt: '비대상(면제 안 됨)' };
   if (e['면제번호']) {
     if (e['기간종료'] && e['기간종료'] < S.today) return { k: '만료', cls: 'bad', txt: '기간 만료 · 재신청 필요' };
@@ -305,13 +306,13 @@ function exState(e) {
   if (e['신청일']) { const d = daysSince(e['신청일']); return { k: '대기', cls: d > 14 ? 'bad' : 'wait', txt: `통지 대기 ${d}일째${d > 14 ? ' · 지연' : ''}` }; }
   return { k: '없음', cls: 'etc', txt: '기록 없음' };
 }
-function sampleEx(sid, inst) { const L = exOf(sid, inst).map(e => ({ e, st: exState(e) })); return L.find(x => x.st.k === '유효') || L.find(x => x.st.k === '대기') || L[0] || null; }
+function sampleEx(sid, inst) { const L = exOf(sid, inst).map(e => ({ e, st: exState(e) })); return L.find(x => x.st.k === '유효') || L.find(x => x.st.k === '기존') || L.find(x => x.st.k === '대기') || L[0] || null; }
 function sampleStatus(sid) {
   const L = exOf(sid), sh = shipsOf(sid)[0];
   const pend = L.find(e => exState(e).k === '대기');
   if (pend) { const d = daysSince(pend['신청일']); return { txt: d > 14 ? `신고면제 진행중 · ${d}일` : '신고면제 진행중', cls: d > 14 ? 'bad' : 'wait' }; }
   if (sh && sh['서류제출일']) return { txt: '서류 제출완료', cls: 'ok' };
-  if (L.length && !L.some(e => exState(e).k === '유효') && L.some(e => exState(e).k === '만료')) return { txt: '재신청 필요', cls: 'bad' };
+  if (L.length && !L.some(e => ['유효', '기존'].includes(exState(e).k)) && L.some(e => exState(e).k === '만료')) return { txt: '재신청 필요', cls: 'bad' };
   return null;
 }
 const kindsOf = s => String(s['종류'] || '').replace(/단물질/g, '단분자').replace(/이온성액체/g, '이온성물질').split(',').map(x => x.trim()).filter(Boolean);
@@ -459,9 +460,9 @@ function renderExTab(s) {
   const L = exOf(s.id);
   const L2 = [...L].reverse();
   $('dEx').innerHTML = L.length ? L2.map((e, i) => { const st = exState(e); return `<div class="exrow"><span class="exno">${i + 1}</span>
-      <b class="exnum">${e['면제번호'] ? esc(e['면제번호']) : `<span class="dash">통지 대기${e['신청일'] ? ' (신청 ' + esc(e['신청일']) + ')' : ''}</span>`}</b>
+      <b class="exnum">${e['결과'] === '기존물질' ? `기존물질${e['고유번호'] ? ' ' + esc(e['고유번호']) : ''}` : e['결과'] === '비대상' ? '비대상' : e['면제번호'] ? esc(e['면제번호']) : `<span class="dash">통지 대기${e['신청일'] ? ' (신청 ' + esc(e['신청일']) + ')' : ''}</span>`}</b>
       <span class="exdate">${esc(e['통지일'] || '')}</span><span class="exinst">${esc(e['기관'] || '동우화인켐')}</span><span class="b ${st.cls} exst">${st.txt}</span>
-      <span style="flex:1"></span><span class="acts edit-only">${!e['면제번호'] && e['결과'] !== '비대상' ? `<label class="file" title="통지서 PDF를 읽어 이 기록에 채웁니다"><input type="file" accept=".pdf" style="display:none" onchange="exNoticeFor('${e.id}',this.files[0]);this.value=''"><span class="b info big">통지서 넣기</span></label>` : ''}<button class="sm" onclick="openEx('${e.id}')">상세</button><button class="sm danger" onclick="delExRow('${e.id}')">삭제</button></span></div>`; }).join('')
+      <span style="flex:1"></span><span class="acts edit-only">${!e['면제번호'] && !['비대상', '기존물질'].includes(e['결과']) ? `<label class="file" title="통지서 PDF를 읽어 이 기록에 채웁니다"><input type="file" accept=".pdf" style="display:none" onchange="exNoticeFor('${e.id}',this.files[0]);this.value=''"><span class="b info big">통지서 넣기</span></label>` : ''}<button class="sm" onclick="openEx('${e.id}')">상세</button><button class="sm danger" onclick="delExRow('${e.id}')">삭제</button></span></div>`; }).join('')
     : '<div class="exrow"><span class="dash">기록 없음</span></div>';
   const cos = coNames().filter(n => coDocs(n).some(d => EX_DOCS.includes(d)));
   if (S.exCoSid !== s.id || !S.exCo || !cos.includes(S.exCo)) { S.exCo = (L[0] && L[0]['신청회사']) || (cos.includes(companyOf(s)) ? companyOf(s) : '한인'); S.exCoSid = s.id; } // 샘플마다 다시 정함(앞 샘플의 회사가 남지 않게)
@@ -592,7 +593,7 @@ function renderSdRows() {
   const exTxt = ex ? `<span class="b ${ex.st.cls} dst">${esc(x['고객사'])} 신고면제 · ${ex.st.txt}</span>` : `<span class="b etc dst">${esc(x['고객사'])} 신고면제 기록 없음</span>`;
   const row = d => {
     const off = !need.includes(d) && d !== '경고표지' ? ' off' : '', tip = off ? `title="${esc(x['고객사'])}에는 보통 필요 없음"` : '';
-    if (d === '자진확인서') return `<div class="docrow${off}" ${tip}><b>자진확인서</b>${exTxt}${valid ? '' : '<span class="wmini">유효한 면제번호가 있어야 만들 수 있습니다</span>'}<span class="sp"></span><span class="msg" id="sm_self"></span>
+    if (d === '자진확인서') return `<div class="docrow${off}" ${tip}><b>자진확인서</b>${exTxt}${valid ? '' : ex && ex.st.k === '기존' ? '<span class="wmini">기존물질이라 필요 없습니다</span>' : '<span class="wmini">유효한 면제번호가 있어야 만들 수 있습니다</span>'}<span class="sp"></span><span class="msg" id="sm_self"></span>
         <button class="sm" onclick="toggleSelf()">편집</button>${FMTB.docx.map(([k, l]) => `<button class="sm ${k === 'orig' ? 'primary' : ''}" ${valid ? '' : 'disabled'} onclick="selfRun('${k}')">${l}</button>`).join('')}</div>
       <div class="f selfed" id="se_box" style="display:none">
         <div class="c3"><label>To.</label><input id="se_TO" value="${esc(cust['영문명'] || cust['회사명'] || x['고객사'] || '')}"></div>
@@ -1033,7 +1034,7 @@ window.saveShip = () => busy(async () => {
   delete x['체크'];
   if (!x['명의']) { flash('sMsg', '출고사를 고르세요.', false); return; }
   if (!x.id && x['고객사']) { const L = exOf(s.id, x['고객사']).map(e => ({ e, st: exState(e) }));
-    if (L.length && !L.some(z => z.st.k === '유효' || z.st.k === '대기') && L.some(z => z.st.k === '만료')) { const e = L.find(z => z.st.k === '만료').e;
+    if (L.length && !L.some(z => ['유효', '기존', '대기'].includes(z.st.k)) && L.some(z => z.st.k === '만료')) { const e = L.find(z => z.st.k === '만료').e;
       if (!confirm(`${x['고객사']} 신고면제(${e['면제번호']})의 기간이 ${e['기간종료']}에 끝났습니다. 재신청이 필요할 수 있습니다.\n그래도 출고 기록을 저장할까요?`)) return; } }
   try {
     if (x['고객사'] && !custOf(x['고객사']) && S.pw && confirm(`"${x['고객사']}"는 거래처에 없는 고객사입니다. 고객사로 추가할까요?\n(일회성이면 [취소] — 이 기록에만 이름이 남습니다)`))
@@ -1046,11 +1047,14 @@ window.saveShip = () => busy(async () => {
 window.delShip = () => busy(async () => { if (!confirm('이 출고 기록을 지울까요?')) return; await remove('출고', S.ship.id); S.sd = null; closeModal('shipBox'); toast('삭제됨'); setTimeout(() => showDetail(S.cur.id, false, 'info'), 380); }, '삭제 중…');
 
 // ---------- 신고면제 ----------
-const EX_KEYS = ['신청일', '통지일', '면제번호', '통지물질명', '통지CAS'];
+const EX_KEYS = ['신청일', '통지일', '면제번호', '통지물질명', '통지CAS', '결과', '고유번호'];
+// 결과: '' 면제 확인 · '기존물질'(기존화학물질이라 면제 불필요, 고유번호 KE-…) · '비대상'(면제 안 됨)
+const exResVal = v => v === '대상' ? '' : (v || '');
+window.exResChanged = () => { const v = $('e_결과').value; $('e_kebox').style.display = v === '기존물질' ? '' : 'none'; $('e_nobox').style.display = v ? 'none' : ''; };
 window.openEx = (id, notice) => {
   const s = S.cur, e = id ? rows('신고면제').find(r => r.id === id) : { 신청일: S.today, 기관: '동우화인켐', 신청회사: S.exCo || '한인' };
   S.exRec = e; $('eTitle').textContent = `신고면제 — ${s['제품명']}`;
-  EX_KEYS.forEach(k => $('e_' + k).value = e[k] || '');
+  EX_KEYS.forEach(k => $('e_' + k).value = k === '결과' ? exResVal(e[k]) : (e[k] || '')); exResChanged();
   const insts = [...new Set([...rows('고객사').map(c => c['회사명']), e['기관'] || '동우화인켐'])];
   $('e_기관').innerHTML = insts.map(n => `<option ${n === (e['기관'] || '동우화인켐') ? 'selected' : ''}>${esc(n)}</option>`).join('');
   const cos = [...new Set([...coNames(), e['신청회사'] || '한인'])];
@@ -1069,14 +1073,17 @@ async function noticeFill(f) {
   try {
     const r = await Docs.readNotice(f), s = S.cur, msgs = [];
     ['면제번호', '통지일'].forEach(k => { if (r[k]) $('e_' + k).value = r[k]; });
-    S.exRec._notice = { 결과: r.결과 || '', 사유: r.사유 || '', 연간제조량: r.연간제조량 || '' };
+    S.exRec._notice = { 사유: r.사유 || '', 연간제조량: r.연간제조량 || '' };
+    if (r.결과) { $('e_결과').value = exResVal(r.결과); if (r.고유번호) $('e_고유번호').value = r.고유번호; exResChanged(); }
     const inst = rows('고객사').map(c => c['회사명']).find(n => n && r.원문 && norm(r.원문).includes(norm(n)));
     if (inst && !S.exRec.id) $('e_기관').value = inst;
     if (r.물질명) $('e_통지물질명').value = r.물질명; if (r.CAS) $('e_통지CAS').value = r.CAS;
-    if (!r.면제번호) msgs.push('면제확인번호를 찾지 못했습니다. 직접 입력하세요.');
+    if (!r.면제번호 && !['기존물질', '비대상'].includes(r.결과)) msgs.push('면제확인번호를 찾지 못했습니다. 직접 입력하세요.');
     if (r.물질명 && s['물질명'] && norm(r.물질명) !== norm(s['물질명'])) msgs.push(`통지서 물질명이 샘플 물질명과 다릅니다.<br>· 통지서: ${esc(r.물질명)}<br>· 샘플: ${esc(s['물질명'])}`);
     if (r.CAS && s.CAS && !s.CAS.includes(r.CAS)) msgs.push(`통지서 CAS ${esc(r.CAS)}가 샘플 CAS ${esc(s.CAS)}와 다릅니다.`);
-    if (r.결과 === '비대상') msgs.push('결과가 <b>비대상</b>입니다. 사유를 확인하세요.');
+    if (r.결과 === '기존물질') msgs.push(`기존화학물질${r.고유번호 ? `(${esc(r.고유번호)})` : ''}이라 신고면제가 필요 없다는 통지입니다. 결과를 <b>기존물질</b>로 채웠습니다.`);
+    else if (r.결과 === '비대상') msgs.push('결과가 <b>비대상</b>입니다. 사유를 확인하세요.');
+
     const ap = $('e_신청일').value; if (r.통지일 && ap && r.통지일 < ap) msgs.push(`통지일 ${esc(r.통지일)}이 이 기록의 신청일 ${esc(ap)}보다 빠릅니다. 다른 신청의 통지서인지 확인하세요.`);
     w.innerHTML = (msgs.length ? msgs.map(x => '⚠ ' + x).join('<br>') : '✓ 통지서 내용을 채웠습니다.') + '<br>확인하고 [저장]을 누르면 통지 완료로 바뀝니다.';
   } catch (e) { w.className = 'warn err'; w.textContent = '통지서를 읽지 못했습니다: ' + ((e && e.message) || e); }
@@ -1091,18 +1098,19 @@ window.exDrop = (ev, box) => { ev.preventDefault(); box.classList.remove('drop')
 // 기록 칸에서 바로 통지서 넣기: 통지 대기 기록이 있으면 거기에, 없으면 새 기록
 window.exNotice = f => {
   if (!f) return;
-  const wait = exOf(S.cur.id).find(e => !e['면제번호']);
+  const wait = exOf(S.cur.id).find(e => !e['면제번호'] && !['비대상', '기존물질'].includes(e['결과']));
   openEx(wait ? wait.id : null, true); noticeFill(f);
 };
 window.saveEx = () => busy(async () => {
   const s = S.cur, e = Object.assign({}, S.exRec), before = S.exRec['면제번호'];
   e['샘플id'] = s.id; e['제품명'] = s['제품명']; e['기관'] = $('e_기관').value; e['신청회사'] = $('e_신청회사').value;
   EX_KEYS.forEach(k => e[k] = $('e_' + k).value.trim());
+  if (e['결과'] !== '기존물질') e['고유번호'] = ''; if (e['결과']) e['면제번호'] = '';
   if (e._notice) { Object.keys(e._notice).forEach(k => { if (e._notice[k]) e[k] = e._notice[k]; }); delete e._notice; }
   e['기간시작'] = e['신청일']; e['기간종료'] = e['신청일'] ? yearEnd(e['신청일']) : '';
   try {
     await save('신고면제', e);
-    const goDocs = e['면제번호'] && !before && e['결과'] !== '비대상';
+    const goDocs = e['면제번호'] && !before && !e['결과'];
     S.detailNote = goDocs ? `${e['기관']} 면제번호가 등록되었습니다. 자진확인서·MSDS를 만드세요.` : '';
     S.detailCust = goDocs ? e['기관'] : '';
     closeModal('exBox'); toast('저장됨'); setTimeout(() => { showDetail(s.id, false, goDocs ? 'ship' : 'ex'); render(); }, 380);
