@@ -536,10 +536,22 @@ function neededDocs(x) {
 function defaultNeed(co, cust) { const c = custOf(cust); const base = c && c['필요서류'] ? list(c['필요서류']) : ['MSDS']; return base.filter(d => coDocs(co).includes(d)); }
 // [샘플 정보] 아래 출고 기록 목록 (조회 모드에서도 기록 가능)
 function renderShipList(s) {
-  const L = shipsOf(s.id);
-  $('dShipSum').innerHTML = `<div class="sechead"><h4>출고 기록</h4><span class="sp"></span><button class="sm" onclick="openShip()">+ 출고 기록</button></div>` + (L.length ? L.map(x => `<div class="shsum" onclick="openShip('${x.id}')" title="눌러서 고치기">
-      <span class="d">${esc(shipDate(x))}</span>${coBadge(x['명의'] || '?')}<span>→ <b>${esc(x['고객사'] || '고객사 미입력')}</b></span>
-      ${x['수량'] ? `<span class="q">${esc(x['수량'])}</span>` : ''}${x['가격'] ? `<span class="q">${esc(priceText(x['가격']))}</span>` : ''}<span class="b fl ${shipForm(x, s).t === 'neat' ? 'etc' : 'info'}" title="${esc(formLabel(shipForm(x, s), s))} — 이 출고의 성분으로 MSDS·자진확인서가 만들어집니다">${esc(formLabel(shipForm(x, s), s))}</span><span class="sp"></span>${document.body.classList.contains('editing') ? `<button class="sm" onclick="event.stopPropagation();shipDocs('${x.id}')">서류</button>` : ''}${x['서류제출일'] ? `<span class="b ok">서류 제출 ${esc(x['서류제출일'])}</span>` : ''}${!x['출고일'] && x['서류제출일'] ? '<span class="b etc">서류만</span>' : ''}</div>`).join('')
+  // 출고 기록 한 건을 일(서류 제출·샘플 제출)마다 한 줄로: 날짜 · 명의 → 고객사 · [무엇] · 추가 정보
+  const ev = [];
+  shipsOf(s.id).forEach(x => {
+    if (x['서류제출일']) ev.push({ x, d: x['서류제출일'], k: 'doc' });
+    if (x['출고일']) ev.push({ x, d: x['출고일'], k: 'smp' });
+    if (!x['서류제출일'] && !x['출고일']) ev.push({ x, d: shipDate(x), k: 'req' });
+  });
+  ev.sort((a, b) => String(b.d).localeCompare(String(a.d)) || (a.k === 'smp' ? -1 : 1));
+  const ed = document.body.classList.contains('editing');
+  const line = ({ x, d, k }) => {
+    const f = shipForm(x, s), tag = k === 'doc' ? '<span class="b ok">서류 제출</span>' : k === 'smp' ? '<span class="b info">샘플 제출</span>' : '<span class="b etc">요청</span>';
+    const extra = k === 'doc' ? '' : [x['수량'] ? `<span class="q">${esc(x['수량'])}</span>` : '', x['가격'] ? `<span class="q">${esc(priceText(x['가격']))}</span>` : '',
+      `<span class="b fl ${f.t === 'neat' ? 'etc' : 'info'}" title="${esc(formLabel(f, s))} — 이 출고의 성분으로 MSDS·자진확인서가 만들어집니다">${esc(formLabel(f, s))}</span>`].join('');
+    return `<div class="shsum" onclick="openShip('${x.id}')" title="눌러서 고치기"><span class="d">${esc(d || '')}</span>${coBadge(x['명의'] || '?')}<span>→ <b>${esc(x['고객사'] || '고객사 미입력')}</b></span>${tag}${extra}<span class="sp"></span>${ed && (k !== 'smp' || !x['서류제출일']) ? `<button class="sm" onclick="event.stopPropagation();shipDocs('${x.id}')">서류</button>` : ''}</div>`;
+  };
+  $('dShipSum').innerHTML = `<div class="sechead"><h4>출고 기록</h4><span class="sp"></span><button class="sm" onclick="openShip()">+ 출고 기록</button></div>` + (ev.length ? ev.map(line).join('')
     : '<div class="emptybox">아직 출고 기록이 없습니다. 샘플이 나가면 [+ 출고 기록]으로 날짜·고객사·수량을 남겨 두세요.</div>');
 }
 // ----- [제출 서류] 탭: 출고 기록을 골라 그 성분으로 서류 받기 (기록 없이도 받을 수 있음) -----
