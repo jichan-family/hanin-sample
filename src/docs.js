@@ -779,6 +779,17 @@ function sdcSa(c) { // 산안법 문구 (안전보건공단 조회 → 성분 �
   if (s && s.key && SOLV[s.key]) return { t: LAW_SOLV };
   return { t: '', unknown: !!cas || !!s };
 }
+// 보증서 직인: drawing1에 그림을 더함(G열 '(서명 또는 직인)' 앞). at: [[0부터 센 행, 행 안 위치(EMU)], …]
+async function sdcAddStamp(zip, stampB64, at) {
+  const DP = 'xl/drawings/drawing1.xml', RP = 'xl/drawings/_rels/drawing1.xml.rels'; if (!zip.file(DP) || !zip.file(RP)) return;
+  zip.file('xl/media/sdcStamp.png', b64ToBytes(stampB64));
+  let rels = await zip.file(RP).async('string'); const rid = 'rIdStamp';
+  if (!rels.includes(rid)) rels = rels.replace('</Relationships>', `<Relationship Id="${rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/sdcStamp.png"/></Relationships>`);
+  zip.file(RP, rels);
+  const sz = 56 * 9525; let dr = await zip.file(DP).async('string');
+  const anc = at.map(([row, off], i) => `<xdr:oneCellAnchor><xdr:from><xdr:col>6</xdr:col><xdr:colOff>${30 * 9525}</xdr:colOff><xdr:row>${row}</xdr:row><xdr:rowOff>${off}</xdr:rowOff></xdr:from><xdr:ext cx="${sz}" cy="${sz}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${900 + i}" name="직인 ${i + 1}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${sz}" cy="${sz}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`).join('');
+  zip.file(DP, dr.replace('</xdr:wsDr>', anc + '</xdr:wsDr>'));
+}
 async function buildSdcGuarantee(v, comps0, stampB64) {
   // v: {회사명, 제품명, 날짜(yy.mm.dd), 사업자번호, 주소}  stampB64: null이면 양식의 직인 그대로, ''이면 직인 지움
   await loadScript('jszip'); let T = await templates(); if (!T.sdcGuar) { resetTemplates(); T = await templates(); } // 이 화면을 연 뒤에 올렸을 수 있음
@@ -804,7 +815,7 @@ async function buildSdcGuarantee(v, comps0, stampB64) {
   const line = c => `${nm(c)}${c.cas ? ` (${c.cas})` : ''}`, pctTxt = c => c.pct === '' || c.pct == null ? '' : `${+(+c.pct).toFixed(4)}`;
   // 머리말·서명
   ['C7', 'C78', 'C98'].forEach(a => set(a, v.회사명)); ['C8', 'C79'].forEach(a => set(a, v.제품명));
-  ['L74', 'L96'].forEach(a => set(a, v.날짜)); set('D99', v.사업자번호); set('C100', v.주소);
+  ['L74', 'L96'].forEach(a => set(a, v.날짜)); set('D99', v.사업자번호); set('C100', v.주소); if (v.대표) [74, 96].forEach(r => { ['C', 'D', 'F', 'G'].forEach(c => set(c + r, '')); set('E' + r, v.대표); }); // 서명줄 가운데쯤(양식에 미리 적힌 이름은 지움)
   // 신규화학물질: 면제받은 신규물질 → 등록면제대상 있음 / 기존물질만 → 둘 다 없음
   const neu = comps.filter(c => c.면제번호 || !isExistingComp(c));
   neu.filter(c => !c.면제번호).forEach(c => flags.push(`${nm(c)}: 기존화학물질 목록에서 찾지 못했는데 면제번호가 없습니다(등록면제대상으로 표시함).`));
@@ -851,7 +862,9 @@ async function buildSdcGuarantee(v, comps0, stampB64) {
     set(col + 62, s.rphrase || '-'); set(col + 63, s.ld50 || '-'); set(col + 64, s.ld50Derm || '-'); set(col + 65, s.lc50 || '-'); set(col + 66, s.iarc || 'N'); });
   if (noTox) flags.push('독성정보(LD50·LC50)가 없는 성분은 "-"로 넣었습니다 — 양식상 필수 기입 항목이라 자료가 있으면 고쳐 주세요.');
   zip.file(PATH, new XMLSerializer().serializeToString(doc)); zip.file('xl/styles.xml', new XMLSerializer().serializeToString(stDoc));
-  if (stampB64 != null) zip.file('xl/media/image2.png', stampB64 ? b64ToBytes(stampB64) : b64ToBytes('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='));
+  // 대표이사 서명 칸(74·96행): 이름 + 직인. 예전 양식처럼 직인 그림(image2)이 들어 있으면 그 그림만 바꿈
+  if (zip.file('xl/media/image2.png')) { if (stampB64 != null) zip.file('xl/media/image2.png', stampB64 ? b64ToBytes(stampB64) : b64ToBytes('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==')); }
+  else if (stampB64) await sdcAddStamp(zip, stampB64, [[72, 9 * 9525], [94, 32 * 9525]]);
   const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   return { blob, flags };
 }

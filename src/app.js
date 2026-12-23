@@ -648,8 +648,10 @@ window.sdcRun = async fk => {
   job.busy(fk === 'pdf' ? 'PDF 변환 중…' : '만드는 중…');
   try {
     await keEnsure(comps); Docs.setKe(S.keCache);
-    const v = { 회사명: S.sd.co === '한인' ? '한인정밀화학㈜' : (co['회사명'] || coFull(S.sd.co)), 제품명: s['제품명'], 날짜: yyDot(S.today), 사업자번호: co['사업자번호'] || '', 주소: co['주소'] || '' };
-    const { blob, flags } = await Docs.buildSdcGuarantee(v, comps, S.sd.co === '한인' ? null : (co['직인'] || ''));
+    const v = { 회사명: S.sd.co === '한인' ? '한인정밀화학㈜' : (co['회사명'] || coFull(S.sd.co)), 제품명: s['제품명'], 날짜: yyDot(S.today), 사업자번호: co['사업자번호'] || '', 주소: co['주소'] || '', 대표: co['대표'] || '' };
+    const T = await Docs.templates(), stamp = co['직인'] || (S.sd.co === '한인' ? T.stamp : '') || '';
+    const { blob, flags } = await Docs.buildSdcGuarantee(v, comps, stamp);
+    if (!stamp) flags.push(`${coFull(S.sd.co)} 직인이 없어 서명 칸을 비워 둡니다 — 거래처에서 직인을 올리거나 직접 날인하세요.`);
     if (flags.length && !confirm('확인할 것:\n- ' + flags.join('\n- ') + '\n\n그대로 받을까요?')) { job.done(false, '취소함'); return; }
     await Docs.deliver(blob, docFile(s['제품명'], '화학물질보증서'), 'xlsx', fk); job.done();
     try { await sdSyncShip(); } catch (e) { console.error(e); }
