@@ -1,7 +1,7 @@
 {
-  "version": "v0.7.15",
+  "version": "v0.7.16",
   "date": "2026-12-23",
-  "notes": "고객사 양식 바로 적용",
+  "notes": "MSDS 목록으로 버튼",
   "files": [
     {
       "name": "Code",

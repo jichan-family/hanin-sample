@@ -1376,7 +1376,7 @@ function msdsRefresh() {
   ctInit('m_comp', M.성분, msdsPreview);
   $('m_msg').textContent = ''; msdsPreview(); setMsdsTab(S.msdsTab === 'hist' && !S.msdsCtx ? 'hist' : 'write');
   const c = S.msdsCtx, s = c && S.samples.find(x => x.id === c.sid);
-  $('m_from').innerHTML = s ? `<button onclick="msdsBackToSample()" title="${esc(s['관리번호'] || '')} ${esc(s['제품명'])}">← 샘플로 돌아가기</button>` : '';
+  $('m_from').innerHTML = `<span class="row" style="margin:0;gap:8px"><button onclick="navTo('list')">☰ 목록으로</button>${s ? `<button onclick="msdsBackToSample()" title="${esc(s['관리번호'] || '')} ${esc(s['제품명'])}">← 샘플로 돌아가기</button>` : ''}</span>`;
   if (S.msdsNote) { flash('m_msg', esc(S.msdsNote)); S.msdsNote = ''; }
   msdsMarkClean(); msdsBtns();
 }
