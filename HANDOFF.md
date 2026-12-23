@@ -150,3 +150,4 @@
 - v0.7.16: MSDS 하단 m_from에 [☰ 목록으로](navTo('list'), 미저장 확인 포함) + 기존 [← 샘플로 돌아가기].
 - v0.7.17: m_from을 MSDS 헤더 제목 옆으로 이동, [목록으로] 제거, 버튼 문구 '← 한인-228로 돌아가기'.
 - v0.7.18: buildSdcGuarantee — v.대표를 E74·E96(C/D/F/G 비움), 직인: 양식에 image2 있으면 교체, 없으면 sdcAddStamp로 drawing1에 G열 oneCellAnchor 2개(행 72/94 기준, 56px). sdcRun은 출고사 직인(없으면 한인 T.stamp) 전달, 없으면 확인 메시지.
+- v0.7.19: SDC 직인 67px, H열+14px("또는" 위), 행 오프셋 4/27px.

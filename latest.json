@@ -1,7 +1,7 @@
 {
-  "version": "v0.7.18",
+  "version": "v0.7.19",
   "date": "2026-12-23",
-  "notes": "SDC 보증서 대표·직인",
+  "notes": "SDC 보증서 직인 위치·크기",
   "files": [
     {
       "name": "Code",

@@ -786,8 +786,8 @@ async function sdcAddStamp(zip, stampB64, at) {
   let rels = await zip.file(RP).async('string'); const rid = 'rIdStamp';
   if (!rels.includes(rid)) rels = rels.replace('</Relationships>', `<Relationship Id="${rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/sdcStamp.png"/></Relationships>`);
   zip.file(RP, rels);
-  const sz = 56 * 9525; let dr = await zip.file(DP).async('string');
-  const anc = at.map(([row, off], i) => `<xdr:oneCellAnchor><xdr:from><xdr:col>6</xdr:col><xdr:colOff>${30 * 9525}</xdr:colOff><xdr:row>${row}</xdr:row><xdr:rowOff>${off}</xdr:rowOff></xdr:from><xdr:ext cx="${sz}" cy="${sz}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${900 + i}" name="직인 ${i + 1}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${sz}" cy="${sz}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`).join('');
+  const sz = 67 * 9525; let dr = await zip.file(DP).async('string');
+  const anc = at.map(([row, off], i) => `<xdr:oneCellAnchor><xdr:from><xdr:col>7</xdr:col><xdr:colOff>${14 * 9525}</xdr:colOff><xdr:row>${row}</xdr:row><xdr:rowOff>${off}</xdr:rowOff></xdr:from><xdr:ext cx="${sz}" cy="${sz}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${900 + i}" name="직인 ${i + 1}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${sz}" cy="${sz}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`).join('');
   zip.file(DP, dr.replace('</xdr:wsDr>', anc + '</xdr:wsDr>'));
 }
 async function buildSdcGuarantee(v, comps0, stampB64) {
@@ -864,7 +864,7 @@ async function buildSdcGuarantee(v, comps0, stampB64) {
   zip.file(PATH, new XMLSerializer().serializeToString(doc)); zip.file('xl/styles.xml', new XMLSerializer().serializeToString(stDoc));
   // 대표이사 서명 칸(74·96행): 이름 + 직인. 예전 양식처럼 직인 그림(image2)이 들어 있으면 그 그림만 바꿈
   if (zip.file('xl/media/image2.png')) { if (stampB64 != null) zip.file('xl/media/image2.png', stampB64 ? b64ToBytes(stampB64) : b64ToBytes('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==')); }
-  else if (stampB64) await sdcAddStamp(zip, stampB64, [[72, 9 * 9525], [94, 32 * 9525]]);
+  else if (stampB64) await sdcAddStamp(zip, stampB64, [[72, 4 * 9525], [94, 27 * 9525]]);
   const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   return { blob, flags };
 }
