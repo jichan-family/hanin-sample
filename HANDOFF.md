@@ -156,3 +156,4 @@
 - v0.7.22: 640px 이하 카드에서 .chem·.cas 숨김.
 - v0.7.23: .struct .sv 100% 채우고 svg width/height 100%(viewBox로 축소) — .sv에 크기가 없어 svg가 240px 그대로 잘리던 문제. 모바일 .struct 120px·위 24px 여백(상태 배지 자리).
 - v0.7.24: doGet setFaviconUrl(raw.githubusercontent …/assets/icon192.png) — 로고 h 마크 아이콘(assets/icon192·512).
+- v0.7.25: 휴대폰 배치 조건 (max-width:640px) 또는 (pointer:coarse and max-width:1000px), #grid auto-fill minmax(max(150px,(100%-24px)/4)) → 2~4열.
