@@ -154,3 +154,4 @@
 - v0.7.20: deliver() — xlsx PDF 시 xlsxPages()로 rowBreaks·인쇄영역 읽어 쪽 범위 전달 → 서버 toPdf(opt.pages) 쪽마다 gid=0(실패 시 openById) r1/r2/c1/c2·scale=4로 내보내고 배열 반환 → 클라이언트 pdf-lib로 합침. 페이지 나누기 없는 엑셀은 예전대로.
 - v0.7.21: Index.html @media(max-width:640px) — #side 아래 고정 탭바(58px), #tabs·#kinds 가로 스크롤, 검색 맨 위, 카드 2열(구조 112px, 번호·이름 세로), 모달 전체 화면·헤더 sticky, #form left:0.
 - v0.7.22: 640px 이하 카드에서 .chem·.cas 숨김.
+- v0.7.23: .struct .sv 100% 채우고 svg width/height 100%(viewBox로 축소) — .sv에 크기가 없어 svg가 240px 그대로 잘리던 문제. 모바일 .struct 120px·위 24px 여백(상태 배지 자리).
