@@ -1,7 +1,7 @@
 {
-  "version": "v0.7.20",
-  "date": "2026-12-23",
-  "notes": "엑셀 PDF 페이지 나누기",
+  "version": "v0.7.21",
+  "date": "2026-12-24",
+  "notes": "휴대폰 세로 화면",
   "files": [
     {
       "name": "Code",
