@@ -1,7 +1,7 @@
 {
-  "version": "v0.7.23",
+  "version": "v0.7.24",
   "date": "2026-12-24",
-  "notes": "카드 구조 잘림 수정",
+  "notes": "앱 아이콘",
   "files": [
     {
       "name": "Code",
