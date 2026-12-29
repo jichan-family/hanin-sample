@@ -210,7 +210,7 @@ function classify(comps) {
   if (has('H400', 'H410', 'H411')) pic.push('GHS09');
   const danger = has('H224', 'H225', 'H304', 'H314', 'H318', 'H300', 'H301', 'H310', 'H311', 'H360D');
   const signal = !hs.size ? '' : danger ? '위험' : '경고';
-  const hl = H_ORDER.filter(h => hs.has(h)).filter(h => !(h === 'H318' && hs.has('H314')));
+  const hl = H_ORDER.filter(h => hs.has(h)); // H314가 있어도 눈 손상 구분1이면 H318을 따로 적음(고객사 요청, 2026-12-29)
   const pset = []; hl.forEach(h => (HP[h] || []).forEach(p => { if (!pset.includes(p)) pset.push(p); }));
   const pg = { 예방: pset.filter(p => /^P2/.test(p)), 대응: pset.filter(p => /^P3/.test(p)), 저장: pset.filter(p => /^P4/.test(p)), 폐기: pset.filter(p => /^P5/.test(p)) };
   return { cls, h: hl, p: pg, pic, signal, flags, flash, flamCat, sv };
