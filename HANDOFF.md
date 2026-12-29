@@ -158,3 +158,4 @@
 - v0.7.24: doGet setFaviconUrl(raw.githubusercontent …/assets/icon192.png) — 로고 h 마크 아이콘(assets/icon192·512).
 - v0.7.25: 휴대폰 배치 조건 (max-width:640px) 또는 (pointer:coarse and max-width:1000px), #grid auto-fill minmax(max(150px,(100%-24px)/4)) → 2~4열.
 - v0.7.26: classify hl에서 H314 있을 때 H318 빼던 필터 제거(SDC 요청: H318 기입 누락).
+- v0.7.27: H314일 때 눈 구분1 분류는 있었는데 hs에 H318을 안 넣던 것이 진짜 원인 → else 분기에 hs.add('H318'). classify 끝에 분류 줄↔H코드 자체 점검(빠지면 flags).

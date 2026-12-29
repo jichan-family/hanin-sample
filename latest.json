@@ -1,7 +1,7 @@
 {
-  "version": "v0.7.26",
+  "version": "v0.7.27",
   "date": "2026-12-29",
-  "notes": "H318 함께 표기",
+  "notes": "H318 수정, 분류-문구 자체 점검",
   "files": [
     {
       "name": "Code",
