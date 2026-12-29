@@ -153,6 +153,8 @@ function classify(comps) {
   // comps: [{name, pct, s}] — s = 성분 자료(없으면 자료없음)
   const sv = comps.filter(c => c.s && +c.pct > 0).map(c => ({ ...c, pct: +c.pct }));
   const cls = [], hs = new Set(), flags = [];
+  // 분류와 유해·위험 문구는 항상 put()으로 함께 넣음 — 분류만 있고 문구가 빠지는 일이 생길 수 없게
+  const put = (label, ...codes) => { cls.push(label); codes.flat().forEach(h => hs.add(h)); };
   const sum = f => sv.filter(c => f(c.s.cls || {})).reduce((a, c) => a + c.pct, 0);
   const K = c => c.s.cls || {};
   // 인화성: 5% 이상 들어간 액체 성분 중 가장 낮은 인화점
@@ -161,45 +163,41 @@ function classify(comps) {
   if (fl.length) {
     const fp = Math.min(...fl.map(c => c.s.fp)), bp = Math.min(...fl.map(c => c.s.bp));
     const cat = fp < 23 ? (bp <= 35 ? 1 : 2) : fp <= 60 ? 3 : 0; flash = fp; flamCat = cat;
-    if (cat) { cls.push(`인화성 액체 : 구분${cat}`); hs.add(cat === 1 ? 'H224' : cat === 2 ? 'H225' : 'H226'); flags.push(`혼합물 인화점은 용매 값(${fp} °C)으로 추정 — 실측값이 있으면 확인`); }
+    if (cat) { put(`인화성 액체 : 구분${cat}`, cat === 1 ? 'H224' : cat === 2 ? 'H225' : 'H226'); flags.push(`혼합물 인화점은 용매 값(${fp} °C)으로 추정 — 실측값이 있으면 확인`); }
   }
   // 급성독성: 가산식(ATE)
   const ate = (f, cut, hcode, label) => { const s = sv.reduce((a, c) => a + (f(K(c)) ? c.pct / f(K(c)) : 0), 0); if (!s) return; const v = 100 / s, cat = cut.findIndex(x => v <= x);
-    if (cat >= 0) { cls.push(`급성 독성(${label}) : 구분${cat + 1}`); hs.add(hcode[cat]); } };
+    if (cat >= 0) { put(`급성 독성(${label}) : 구분${cat + 1}`, hcode[cat]); } };
   ate(k => k.ate, [5, 50, 300, 2000], ['H300', 'H300', 'H301', 'H302'], '경구');
   ate(k => k.ateDerm, [50, 200, 1000, 2000], ['H310', 'H310', 'H311', 'H312'], '경피');
   // 피부 부식성/자극성
   const S1 = sum(k => k.skin === 1), S2 = sum(k => k.skin === 2);
-  if (S1 >= 5) { cls.push('피부 부식성/피부 자극성 : 구분1'); hs.add('H314'); }
-  else if (10 * S1 + S2 >= 10) { cls.push('피부 부식성/피부 자극성 : 구분2'); hs.add('H315'); }
+  if (S1 >= 5) { put('피부 부식성/피부 자극성 : 구분1', 'H314'); }
+  else if (10 * S1 + S2 >= 10) { put('피부 부식성/피부 자극성 : 구분2', 'H315'); }
   // 눈 손상성/자극성
   const E1 = sum(k => k.eye === 1 || k.skin === 1), E2 = sum(k => k.eye === 2);
   if (!hs.has('H314')) {
-    if (E1 >= 3) { cls.push('심한 눈 손상성/눈 자극성 : 구분1'); hs.add('H318'); }
-    else if (10 * E1 + E2 >= 10) { cls.push('심한 눈 손상성/눈 자극성 : 구분2'); hs.add('H319'); }
-  } else { cls.push('심한 눈 손상성/눈 자극성 : 구분1'); hs.add('H318'); } // 피부 부식성 구분1이면 눈도 구분1 — 문구도 같이
-  if (sv.some(c => K(c).sens && c.pct >= 1)) { cls.push('피부 과민성 : 구분1'); hs.add('H317'); }
-  if (sv.some(c => K(c).carc && c.pct >= 1)) { cls.push('발암성 : 구분2'); hs.add('H351'); }
+    if (E1 >= 3) { put('심한 눈 손상성/눈 자극성 : 구분1', 'H318'); }
+    else if (10 * E1 + E2 >= 10) { put('심한 눈 손상성/눈 자극성 : 구분2', 'H319'); }
+  } else { put('심한 눈 손상성/눈 자극성 : 구분1', 'H318'); } // 피부 부식성 구분1이면 눈도 구분1 — 문구도 같이
+  if (sv.some(c => K(c).sens && c.pct >= 1)) { put('피부 과민성 : 구분1', 'H317'); }
+  if (sv.some(c => K(c).carc && c.pct >= 1)) { put('발암성 : 구분2', 'H351'); }
   // 생식독성: 구분1(H360…) 성분은 0.3% 이상이면 구분1B, 구분2(H361…)는 3% 이상이면 구분2
   const repr1 = sv.filter(c => /^H360/.test(K(c).repr || '') && c.pct >= 0.3), repr2 = sv.filter(c => /^H361/.test(K(c).repr || '') && c.pct >= 3);
-  if (repr1.length) { cls.push('생식독성 : 구분1B'); repr1.forEach(c => hs.add(K(c).repr)); }
-  else if (repr2.length) { cls.push('생식독성 : 구분2'); repr2.forEach(c => hs.add(K(c).repr)); }
-  if (sum(k => (k.se3 || []).includes('H336')) >= 20) { cls.push('특정표적장기 독성(1회 노출) : 구분3(마취작용)'); hs.add('H336'); }
-  if (sum(k => (k.se3 || []).includes('H335')) >= 20) { cls.push('특정표적장기 독성(1회 노출) : 구분3(호흡기계 자극)'); hs.add('H335'); }
-  if (sv.some(c => K(c).re2 && c.pct >= 10)) { cls.push('특정표적장기 독성(반복 노출) : 구분2'); hs.add('H373'); }
-  if (sum(k => k.asp) >= 10) { cls.push('흡인 유해성 : 구분1'); hs.add('H304'); flags.push('흡인 유해성: 혼합물 동점도가 20.5 mm²/s(40 °C) 이하일 때만 해당 — 고분자 용액은 점도 확인'); }
+  if (repr1.length) { put('생식독성 : 구분1B', repr1.map(c => K(c).repr)); }
+  else if (repr2.length) { put('생식독성 : 구분2', repr2.map(c => K(c).repr)); }
+  if (sum(k => (k.se3 || []).includes('H336')) >= 20) { put('특정표적장기 독성(1회 노출) : 구분3(마취작용)', 'H336'); }
+  if (sum(k => (k.se3 || []).includes('H335')) >= 20) { put('특정표적장기 독성(1회 노출) : 구분3(호흡기계 자극)', 'H335'); }
+  if (sv.some(c => K(c).re2 && c.pct >= 10)) { put('특정표적장기 독성(반복 노출) : 구분2', 'H373'); }
+  if (sum(k => k.asp) >= 10) { put('흡인 유해성 : 구분1', 'H304'); flags.push('흡인 유해성: 혼합물 동점도가 20.5 mm²/s(40 °C) 이하일 때만 해당 — 고분자 용액은 점도 확인'); }
   // 수생환경 (M 인자 가산)
   const A1 = sv.reduce((a, c) => a + (K(c).acute ? K(c).acute * c.pct : 0), 0);
-  if (A1 >= 25) { cls.push('급성 수생환경 유해성 : 구분1'); hs.add('H400'); }
+  if (A1 >= 25) { put('급성 수생환경 유해성 : 구분1', 'H400'); }
   const C1 = sv.reduce((a, c) => a + (K(c).chronic === 1 ? (K(c).chronicM || 1) * c.pct : 0), 0), c2 = sum(k => k.chronic === 2), c3 = sum(k => k.chronic === 3);
-  if (C1 >= 25) { cls.push('만성 수생환경 유해성 : 구분1'); hs.add('H410'); }
-  else if (10 * C1 + c2 >= 25) { cls.push('만성 수생환경 유해성 : 구분2'); hs.add('H411'); }
-  else if (100 * C1 + 10 * c2 + c3 >= 25) { cls.push('만성 수생환경 유해성 : 구분3'); hs.add('H412'); }
-  else if (C1 + c2 + c3 + sum(k => k.chronic === 4) >= 25) { cls.push('만성 수생환경 유해성 : 구분4'); hs.add('H413'); }
-  // 자체 점검: 분류 항목마다 유해·위험 문구가 하나 이상 있어야 함(빠지면 확인 표시)
-  [[/^인화성 액체/, /^H22[456]$/], [/^급성 독성\(경구/, /^H30[012]$/], [/^급성 독성\(경피/, /^H31[012]$/], [/^피부 부식성/, /^H31[45]$/], [/^심한 눈/, /^H31[89]$/],
-   [/^피부 과민성/, /^H317$/], [/^발암성/, /^H35[01]$/], [/^생식독성/, /^H36[01]/], [/1회 노출/, /^H33[56]$/], [/반복 노출/, /^H37[23]$/], [/^흡인/, /^H304$/],
-   [/^급성 수생/, /^H400$/], [/^만성 수생/, /^H41[0-3]$/]].forEach(([c, h]) => { cls.filter(x => c.test(x)).forEach(x => { if (![...hs].some(k => h.test(k))) flags.push(`분류 '${x}'에 해당하는 유해·위험 문구가 빠져 있음 — 확인 필요`); }); });
+  if (C1 >= 25) { put('만성 수생환경 유해성 : 구분1', 'H410'); }
+  else if (10 * C1 + c2 >= 25) { put('만성 수생환경 유해성 : 구분2', 'H411'); }
+  else if (100 * C1 + 10 * c2 + c3 >= 25) { put('만성 수생환경 유해성 : 구분3', 'H412'); }
+  else if (C1 + c2 + c3 + sum(k => k.chronic === 4) >= 25) { put('만성 수생환경 유해성 : 구분4', 'H413'); }
   if (sv.some(c => K(c).ox)) flags.push('산화성 성분(' + sv.filter(c => K(c).ox).map(c => c.s.name).join(', ') + ') 포함 — 혼합물의 산화성은 시험으로 판정하므로 분류에 넣지 않음. 확인 필요');
   sv.forEach(c => { if (c.s.note) flags.push(`${c.s.name}: ${c.s.note}`); });
   // 그림문자·신호어
